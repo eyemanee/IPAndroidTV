@@ -3,8 +3,14 @@ name: Build Android TV APK
 on:
   push:
     branches: [ main ]
-  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -19,16 +25,44 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Persistent signing key (first build only)
+        run: |
+          if [ ! -f keystore/ipandroidtv.jks ]; then
+            mkdir -p keystore
+            keytool -genkeypair -noprompt \
+              -keystore keystore/ipandroidtv.jks -storetype PKCS12 \
+              -storepass ipandroidtv -keypass ipandroidtv -alias ipandroidtv \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=IPAndroidTV, O=IPAndroidTV, C=FR"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add keystore/ipandroidtv.jks
+            git commit -m "Cle de signature generee automatiquement [skip ci]"
+            git push || echo "::warning::Impossible d'enregistrer la cle de signature dans le depot"
+          fi
+
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build debug APK
+      - name: Build APK
         run: gradle :app:assembleDebug --stacktrace
 
-      - name: Upload APK
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk IPAndroidTV.apk
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: iptv-player-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: IPAndroidTV-apk
+          path: IPAndroidTV.apk
+
+      - name: Publish release (lien de telechargement fixe)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: IPAndroidTV (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          files: IPAndroidTV.apk
+          make_latest: true

@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Clé de signature partagée (créée automatiquement par GitHub Actions au premier build).
+// Elle permet d'installer les nouvelles versions par-dessus l'ancienne sans désinstaller.
+val sharedKeystore = rootProject.file("keystore/ipandroidtv.jks")
+
 android {
     namespace = "com.example.iptvplayer"
     compileSdk = 34
@@ -11,13 +15,30 @@ android {
         applicationId = "com.example.iptvplayer"
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
+    }
+
+    signingConfigs {
+        create("shared") {
+            storeFile = sharedKeystore
+            storePassword = "ipandroidtv"
+            keyAlias = "ipandroidtv"
+            keyPassword = "ipandroidtv"
+        }
     }
 
     buildTypes {
-        release {
+        getByName("debug") {
+            if (sharedKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("shared")
+            }
+        }
+        getByName("release") {
             isMinifyEnabled = false
+            if (sharedKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("shared")
+            }
         }
     }
 
@@ -32,8 +53,13 @@ android {
 }
 
 dependencies {
-    implementation("androidx.media3:media3-exoplayer:1.4.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
-    implementation("androidx.media3:media3-ui:1.4.1")
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    val media3 = "1.4.1"
+    implementation("androidx.media3:media3-common:$media3")
+    implementation("androidx.media3:media3-datasource:$media3")
+    implementation("androidx.media3:media3-extractor:$media3")
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-exoplayer-dash:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
+    implementation("androidx.webkit:webkit:1.11.0")
 }
