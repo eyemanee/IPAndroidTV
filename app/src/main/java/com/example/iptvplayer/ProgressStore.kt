@@ -3,65 +3,40 @@ package com.example.iptvplayer
 import android.content.Context
 import org.json.JSONObject
 
-/** Mémorise la position de lecture des films/épisodes (clé fournie par l'interface). */
 object ProgressStore {
-    private const val PREFS = "playback_progress"
-    private const val KEY = "data"
-    private const val MAX_ENTRIES = 400
+    private fun sp(c: Context) = c.getSharedPreferences("progress", Context.MODE_PRIVATE)
 
-    @Synchronized
-    fun all(context: Context): JSONObject {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            ?: return JSONObject()
+    fun save(c: Context, key: String, pos: Long, dur: Long) {
+        if (key.isEmpty()) return
+        val o = JSONObject().put("p", pos).put("d", dur).put("t", System.currentTimeMillis())
+        sp(c).edit().putString(key, o.toString()).apply()
+    }
+
+    /** Position de reprise (0 si rien ou si déjà presque terminé). */
+    fun resumePos(c: Context, key: String): Long {
+        if (key.isEmpty()) return 0
+        val s = sp(c).getString(key, null) ?: return 0
         return try {
-            JSONObject(raw)
-        } catch (e: Exception) {
-            JSONObject()
+            val o = JSONObject(s)
+            val p = o.optLong("p")
+            val d = o.optLong("d")
+            if (p > 15000 && (d <= 0 || p < d * 95 / 100)) p else 0
+        } catch (e: Exception) { 0 }
+    }
+
+    fun all(c: Context, prefix: String): String {
+        val out = JSONObject()
+        for ((k, v) in sp(c).all) {
+            if (k.startsWith(prefix) && v is String) {
+                try { out.put(k, JSONObject(v)) } catch (e: Exception) { }
+            }
         }
+        return out.toString()
     }
 
-    @Synchronized
-    fun save(context: Context, key: String, position: Long, duration: Long) {
-        if (key.isEmpty()) return
-        val data = all(context)
-        val entry = JSONObject()
-        entry.put("p", position)
-        entry.put("d", duration)
-        entry.put("t", System.currentTimeMillis())
-        data.put(key, entry)
-        trim(data)
-        write(context, data)
-    }
-
-    @Synchronized
-    fun remove(context: Context, key: String) {
-        if (key.isEmpty()) return
-        val data = all(context)
-        data.remove(key)
-        write(context, data)
-    }
-
-    fun resumePosition(context: Context, key: String): Long {
-        if (key.isEmpty()) return 0L
-        val entry = all(context).optJSONObject(key) ?: return 0L
-        val position = entry.optLong("p")
-        val duration = entry.optLong("d")
-        return if (position > 10_000L && (duration <= 0L || position < duration - 30_000L)) position else 0L
-    }
-
-    private fun trim(data: JSONObject) {
-        if (data.length() <= MAX_ENTRIES) return
-        val keys = ArrayList<String>()
-        val iterator = data.keys()
-        while (iterator.hasNext()) keys.add(iterator.next())
-        keys.sortBy { k -> data.optJSONObject(k)?.optLong("t") ?: 0L }
-        for (i in 0 until keys.size - MAX_ENTRIES) data.remove(keys[i])
-    }
-
-    private fun write(context: Context, data: JSONObject) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY, data.toString())
-            .apply()
+    fun clear(c: Context, prefix: String) {
+        val e = sp(c).edit()
+        sp(c).all.keys.filter { it.startsWith(prefix) }.forEach { e.remove(it) }
+        e.apply()
     }
 }

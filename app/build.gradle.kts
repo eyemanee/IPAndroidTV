@@ -3,8 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Numéro du build GitHub Actions (= numéro du tag build-N de la release)
+val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 // Clé de signature partagée (créée automatiquement par GitHub Actions au premier build).
-// Elle permet d'installer les nouvelles versions par-dessus l'ancienne sans désinstaller.
 val sharedKeystore = rootProject.file("keystore/ipandroidtv.jks")
 
 android {
@@ -15,41 +16,39 @@ android {
         applicationId = "com.example.iptvplayer"
         minSdk = 21
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = buildNumber
+        versionName = "3.0.$buildNumber"
+        buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
     }
 
     signingConfigs {
-        create("shared") {
-            storeFile = sharedKeystore
-            storePassword = "ipandroidtv"
-            keyAlias = "ipandroidtv"
-            keyPassword = "ipandroidtv"
+        if (sharedKeystore.exists()) {
+            create("shared") {
+                storeFile = sharedKeystore
+                storePassword = "ipandroidtv"
+                keyAlias = "ipandroidtv"
+                keyPassword = "ipandroidtv"
+            }
         }
     }
 
     buildTypes {
         getByName("debug") {
-            if (sharedKeystore.exists()) {
-                signingConfig = signingConfigs.getByName("shared")
-            }
+            if (sharedKeystore.exists()) signingConfig = signingConfigs.getByName("shared")
         }
         getByName("release") {
             isMinifyEnabled = false
-            if (sharedKeystore.exists()) {
-                signingConfig = signingConfigs.getByName("shared")
-            }
+            if (sharedKeystore.exists()) signingConfig = signingConfigs.getByName("shared")
         }
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 }
 
 dependencies {
@@ -62,4 +61,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("androidx.core:core-ktx:1.13.1")
 }

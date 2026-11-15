@@ -2,33 +2,30 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=1280, user-scalable=no">
 <title>IPAndroidTV</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<div id="bg"><div id="bgImg"></div><div class="shade"></div></div>
-
-<header id="top" class="hidden">
-  <div class="logo">IPAndroid<b>TV</b><i></i></div>
-  <nav class="pill" id="nav">
-    <button class="f tab" data-act="go" data-v="home">Accueil</button>
-    <button class="f tab" data-act="go" data-v="tv">TV</button>
-    <button class="f tab" data-act="go" data-v="guide">Guide</button>
-    <button class="f tab" data-act="go" data-v="movies">Films</button>
-    <button class="f tab" data-act="go" data-v="series">Séries</button>
-  </nav>
-  <div class="pill tools">
-    <button class="f avatar" id="avatar" data-act="go" data-v="settings">?</button>
-    <button class="f icon" data-act="go" data-v="search" aria-label="Recherche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
-    <button class="f icon" data-act="go" data-v="settings" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
+<body class="nohdr">
+<header id="top">
+  <div class="line hdr">
+    <div id="me" class="f"><span class="av">?</span><span class="caret">▾</span></div>
+    <div id="navc">
+      <div class="f nb" data-page="search">
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </div>
+      <div class="f nb" data-page="home">Accueil</div>
+      <div class="f nb" data-page="series">Séries</div>
+      <div class="f nb" data-page="movies">Films</div>
+      <div class="f nb" data-page="live">TV en direct</div>
+      <div class="f nb" data-page="mylist">Ma liste</div>
+      <div class="f nb" data-page="settings">Réglages</div>
+    </div>
   </div>
-  <div id="clock"></div>
+  <div id="brand"><span id="clock"></span><b>IPAndroidTV</b></div>
 </header>
-
-<main id="pages"></main>
+<main id="view"></main>
 <div id="modal" class="hidden"></div>
-<div id="loader" class="hidden"><div class="spin"></div><p id="loaderText">Chargement…</p></div>
 <div id="toast"></div>
 <script src="app.js"></script>
 </body>
