@@ -1,6 +1,6 @@
 
 # IPAndroidTV
-![Logo]([https://i.ibb.co/gZMXhQ6V/Your-paragraph-text-1.png](https://i.ibb.co/rR1RLZyp/b167c5bd-43e4-487f-af5e-c1d260b59ba2.png))
+![Logo]((https://i.ibb.co/rR1RLZyp/b167c5bd-43e4-487f-af5e-c1d260b59ba2.png))
 An IPTV Client for Android TV / Google TV / Fire TV
 Downloader Code : 4518880
 
