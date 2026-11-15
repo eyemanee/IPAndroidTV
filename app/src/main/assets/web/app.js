@@ -302,6 +302,7 @@ function render(name, arg, k) {
   if (!acc() && name !== 'login') { name = 'login'; arg = null; }
   else if (!S.profId && NOHDR.indexOf(name) < 0) { name = 'profiles'; arg = null; }
   page = { name: name, arg: arg };
+  setAmb('');
   document.body.classList.toggle('nohdr', NOHDR.indexOf(name) >= 0 || !S.profId);
   $$('.nb').forEach(n => n.classList.toggle('on', n.dataset.page === name));
   const view = $('#view');
@@ -386,6 +387,23 @@ function setBd(c, it) {
     im.src = it.backdrop;
   }
 }
+/* Fond d'ambiance (image du titre sélectionné derrière l'interface) */
+let ambT = null, ambU = '';
+const ambOf = it => (it && (it.type === 'vod' || it.type === 'series') && it.backdrop) || '';
+function setAmb(u) {
+  const a = $('#amb');
+  if (!a || u === ambU) return;
+  ambU = u;
+  clearTimeout(ambT);
+  a.classList.remove('on');
+  if (!u) return;
+  ambT = setTimeout(() => {
+    const im = new Image();
+    im.onload = () => { if (ambU !== u) return; $('.ai', a).style.backgroundImage = 'url("' + cssu(u) + '")'; a.classList.add('on'); };
+    im.src = u;
+  }, 350);
+}
+
 let infoT = null;
 function showInfo(c) {
   const b = c.closest('.blk');
@@ -394,15 +412,20 @@ function showInfo(c) {
   b.classList.add('act');
   const it = c._it, ri = $('.rinfo', b);
   if (!it || !ri) return;
-  ri.innerHTML = infoHTML(it);
+  ri._h = infoHTML(it);
+  ri.innerHTML = ri._h;
+  ri.classList.remove('upd');
   if (isWide(c)) setBd(c, it);
+  setAmb(ambOf(it));
   clearTimeout(infoT);
   infoT = setTimeout(() => {
     enrich(it).then(x => {
       Object.assign(it, x);
       if (cur !== c) return;
-      ri.innerHTML = infoHTML(it);
+      const h2 = infoHTML(it);
+      if (h2 !== ri._h) { ri._h = h2; ri.innerHTML = h2; ri.classList.add('upd'); }
       if (isWide(c)) setBd(c, it);
+      setAmb(ambOf(it));
     }).catch(() => {});
   }, 350);
 }
@@ -430,10 +453,18 @@ function phRow(b, txt, retry) {
   const t = $('.track', b);
   t.innerHTML = '';
   const p = document.createElement('div');
-  p.className = 'f card ph';
+  const ld = txt === 'Chargement…';
+  p.className = 'f card ph' + (ld ? ' ld' : '');
   p.textContent = txt;
   if (retry) p._act = retry;
   t.appendChild(p);
+  // Cartes « squelettes » animées pendant le chargement (non sélectionnables)
+  if (ld) for (let i = 0; i < 7; i++) {
+    const s = document.createElement('div');
+    s.className = 'card sk';
+    s.style.animationDelay = (i * 0.08) + 's';
+    t.appendChild(s);
+  }
 }
 function lazyRows(sc, defs) {
   const blks = defs.map(d => {
@@ -667,7 +698,13 @@ function pickProfile(id) {
   LS.set('lastProf:' + S.accId, id);
   stack.length = 0;
   updateMe();
-  render('home');
+  const t = cur && cur.classList.contains('ptile') ? cur : null;
+  if (t && !S.prefs.lowfx) {
+    // Animation : le profil choisi grossit et disparaît, les autres s'effacent
+    t.classList.add('pick');
+    if (t.parentNode) t.parentNode.classList.add('picking');
+    setTimeout(() => render('home'), 380);
+  } else render('home');
 }
 function updateMe() {
   const p = prof(), av = $('#me .av');
@@ -840,6 +877,10 @@ PAGES.settings = async v => {
   };
   pu();
   sec('Lecture', [fb, ab], '<p class="about">Si une chaîne ne démarre pas, essaie l’autre format de flux direct.</p>');
+  const xb = btn('', () => { S.prefs.lowfx = !S.prefs.lowfx; savePrefs(); applyFx(); xu(); });
+  const xu = () => { xb.textContent = 'Animations : ' + (S.prefs.lowfx ? 'réduites' : 'activées'); };
+  xu();
+  sec('Affichage', [xb], '<p class="about">Réduis les animations si ta TV ou ta box rame.</p>');
   sec('Données du profil', [
     btn('Effacer l’historique', () => modal('Effacer l’historique ?', 'Les reprises de lecture de ce profil seront aussi effacées.', [['Effacer', () => { LS.del(pk('hist')); N.clearProgress(progPrefix()); toast('Historique effacé'); }], ['Annuler']])),
     btn('Vider Ma liste', () => modal('Vider Ma liste ?', '', [['Vider', () => { LS.del(pk('fav')); toast('Ma liste est vide'); }], ['Annuler']]))
@@ -923,8 +964,10 @@ window.App = {
 };
 
 /* ---------- Démarrage ---------- */
+function applyFx() { document.body.classList.toggle('lowfx', !!S.prefs.lowfx); }
 function clock() { const d = new Date(); $('#clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function boot() {
+  applyFx();
   S.accounts = LS.get('accounts', []);
   S.accId = LS.get('accId', null);
   if (!acc() && S.accounts.length) S.accId = S.accounts[0].id;
