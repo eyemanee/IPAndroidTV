@@ -1,15 +1,16 @@
 'use strict';
-/* IPAndroidTV v3 — fait par Eyemane — aymane.one */
+/* IPAndroidTV alpha — fait par Eyemane — aymane.one */
 
 const N = window.Native || {
   play: j => console.log('play', j), progress: () => '0', progressAll: () => '{}', clearProgress: () => {},
   showKeyboard: () => {}, hideKeyboard: () => {}, exit: () => {}, buildNumber: () => 0, versionName: () => 'dev',
-  installUpdate: u => window.open(u), openUrl: u => window.open(u)
+  device: () => 'tv', installUpdate: u => window.open(u), openUrl: u => window.open(u)
 };
 const REPO = 'eyemanee/IPAndroidTV';
 const COLORS = ['#e50914', '#2f7de1', '#f2a516', '#1fa463', '#8b4fd8'];
 const NOHDR = ['login', 'profiles', 'pedit', 'accounts'];
 const MAX_PROFILES = 5;
+const MOB = document.documentElement.classList.contains('mob'); // édition mobile
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r) => (r || document).querySelector(s);
@@ -226,12 +227,12 @@ function focus(el) {
   const line = el.closest('.line');
   if (line && line.classList.contains('track')) {
     line._last = el;
-    line.style.transform = 'translateX(' + (-Math.max(0, el.offsetLeft - 48)) + 'px)';
+    if (!MOB) line.style.transform = 'translateX(' + (-Math.max(0, el.offsetLeft - 48)) + 'px)';
   }
-  if (el.classList.contains('card')) showInfo(el);
+  if (el.classList.contains('card') && !MOB) showInfo(el);
   else if (el.closest('#view')) $$('.blk.act').forEach(b => b.classList.remove('act'));
   const sc = el.closest('.scroller');
-  if (sc) { const b = el.closest('.blk'); if (b && sc._onRow) sc._onRow(b); vscroll(sc, el); }
+  if (sc && !MOB) { const b = el.closest('.blk'); if (b && sc._onRow) sc._onRow(b); vscroll(sc, el); }
 }
 function offTop(e, sc) { let t = 0; while (e && e !== sc) { t += e.offsetTop; e = e.offsetParent; } return t; }
 function vscroll(sc, el) {
@@ -296,6 +297,8 @@ document.addEventListener('keyup', e => {
   if (e.keyCode === 13 || e.keyCode === 23) { if (okDown && !longDone) activate(); okDown = 0; longDone = false; }
 });
 document.addEventListener('click', e => { const f = e.target.closest('.f'); if (f) { focus(f); activate(); } });
+// Mobile : appui long sur une affiche = ajouter/retirer de Ma liste
+document.addEventListener('contextmenu', e => { const f = e.target.closest('.f'); if (f && f._long) { e.preventDefault(); f._long(); } });
 
 /* ---------- Pages ---------- */
 function render(name, arg, k) {
@@ -307,6 +310,7 @@ function render(name, arg, k) {
   $$('.nb').forEach(n => n.classList.toggle('on', n.dataset.page === name));
   const view = $('#view');
   view.innerHTML = '';
+  view.scrollTop = 0;
   const v = document.createElement('div');
   v.className = 'pg';
   view.appendChild(v);
@@ -333,7 +337,7 @@ function back() {
   if (stack.length) { const s = stack.pop(); render(s.name, s.arg, s.k); return true; }
   if (page && page.name === 'profiles' && page.arg && page.arg.manage) { render('profiles'); return true; }
   if (page && ['home', 'profiles', 'login'].indexOf(page.name) < 0 && S.profId) { render('home'); return true; }
-  if (page && page.name === 'home' && cur && !cur.closest('#top')) { focus($('.nb.on')); return true; }
+  if (!MOB && page && page.name === 'home' && cur && !cur.closest('#top')) { focus($('.nb.on')); return true; }
   modal('Quitter IPAndroidTV ?', '', [['Quitter', () => N.exit()], ['Annuler']]);
   return true;
 }
@@ -491,9 +495,16 @@ function lazyRows(sc, defs) {
   };
   sc._onRow = b => { const i = blks.indexOf(b); if (i < 0) return; for (let j = Math.max(0, i - 1); j < Math.min(blks.length, i + 4); j++) load(blks[j]); };
   for (let j = 0; j < Math.min(4, blks.length); j++) load(blks[j]);
+  // Mobile : on charge les rangées quand elles approchent de l'écran pendant le défilement
+  if (MOB && window.IntersectionObserver) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { load(e.target); io.unobserve(e.target); } }),
+      { root: $('#view'), rootMargin: '600px 0px' });
+    blks.forEach(b => io.observe(b));
+  } else if (MOB) blks.forEach(load);
 }
 function gridInto(sc, items) {
-  const per = items[0] && items[0].type === 'live' ? 5 : 7;
+  const lv = items[0] && items[0].type === 'live';
+  const per = MOB ? (lv ? 2 : 3) : (lv ? 5 : 7);
   for (let i = 0; i < items.length; i += per) {
     const l = document.createElement('div');
     l.className = 'line gline';
@@ -557,7 +568,7 @@ PAGES.grid = async (v, a) => {
 PAGES.mylist = async v => {
   const f = favs();
   const sc = mkScroller(v, 'fit', '<h1 class="ph1">Ma liste</h1>');
-  if (!f.length) { sc.insertAdjacentHTML('beforeend', '<div class="msg">Ta liste est vide.<br>Fais un appui long sur OK sur un film, une série ou une chaîne pour l’ajouter.</div>'); return; }
+  if (!f.length) { sc.insertAdjacentHTML('beforeend', '<div class="msg">Ta liste est vide.<br>' + (MOB ? 'Appuie longuement sur une affiche' : 'Fais un appui long sur OK sur un film, une série ou une chaîne') + ' pour l’ajouter.</div>'); return; }
   [['vod', 'Films'], ['series', 'Séries'], ['live', 'Chaînes']].forEach(p => {
     const l = f.filter(x => x.type === p[0]);
     if (!l.length) return;
@@ -876,19 +887,19 @@ PAGES.settings = async v => {
     ab.textContent = 'Catégories adultes : ' + (S.prefs.adult ? 'visibles' : 'masquées');
   };
   pu();
-  sec('Lecture', [fb, ab], '<p class="about">Si une chaîne ne démarre pas, essaie l’autre format de flux direct.</p>');
+  sec('Lecture', [fb, ab], '<p class="about">Si une chaîne ne démarre pas, essaie l’autre format de flux direct.' + (MOB ? '<br>En direct : glisse vers le haut ou le bas pour changer de chaîne.' : '') + '</p>');
   const xb = btn('', () => { S.prefs.lowfx = !S.prefs.lowfx; savePrefs(); applyFx(); xu(); });
   const xu = () => { xb.textContent = 'Animations : ' + (S.prefs.lowfx ? 'réduites' : 'activées'); };
   xu();
-  sec('Affichage', [xb], '<p class="about">Réduis les animations si ta TV ou ta box rame.</p>');
+  sec('Affichage', [xb], '<p class="about">Réduis les animations si ton appareil rame.</p>');
   sec('Données du profil', [
     btn('Effacer l’historique', () => modal('Effacer l’historique ?', 'Les reprises de lecture de ce profil seront aussi effacées.', [['Effacer', () => { LS.del(pk('hist')); N.clearProgress(progPrefix()); toast('Historique effacé'); }], ['Annuler']])),
     btn('Vider Ma liste', () => modal('Vider Ma liste ?', '', [['Vider', () => { LS.del(pk('fav')); toast('Ma liste est vide'); }], ['Annuler']]))
   ]);
   sec('Mises à jour', [btn('Rechercher des mises à jour', () => checkUpdate(true))],
-    '<p class="about">Version installée : ' + esc(N.versionName()) + ' (build ' + N.buildNumber() + ')</p>');
+    '<p class="about">Version installée : ' + esc(N.versionName()) + ' · ' + (MOB ? 'édition mobile' : 'édition Android TV') + '</p>');
   sec('À propos', [btn('aymane.one', () => N.openUrl('https://aymane.one')), btn('GitHub', () => N.openUrl('https://github.com/' + REPO))],
-    '<p class="about"><b>IPAndroidTV</b> — fait par <b>Eyemane</b><br>Portfolio : <b>aymane.one</b><br>Code source : <b>github.com/' + REPO + '</b><br>' +
+    '<p class="about"><b>IPAndroidTV</b> · version alpha (usage privé)<br>Fait par <b>Eyemane</b><br>Portfolio : <b>aymane.one</b><br>Code source : <b>github.com/' + REPO + '</b><br>' +
     'Lecteur IPTV uniquement : aucune chaîne ni aucun contenu n’est fourni.</p>');
 };
 
@@ -898,14 +909,16 @@ async function checkUpdate(manual) {
     const j = await getJSON('https://api.github.com/repos/' + REPO + '/releases/latest');
     const latest = parseInt(String(j.tag_name || '').replace(/\D+/g, ''), 10) || 0;
     const mine = +N.buildNumber() || 0;
-    const asset = (j.assets || []).find(x => /\.apk$/i.test(x.name));
-    const url = asset ? asset.browser_download_url : 'https://github.com/' + REPO + '/releases/latest/download/IPAndroidTV.apk';
+    // Chaque édition télécharge SON APK : TV = IPAndroidTV.apk, mobile = IPAndroidTV-mobile.apk
+    const want = MOB ? 'IPAndroidTV-mobile.apk' : 'IPAndroidTV.apk';
+    const asset = (j.assets || []).find(x => x.name === want);
+    const url = asset ? asset.browser_download_url : 'https://github.com/' + REPO + '/releases/latest/download/' + want;
     if (latest > mine) {
       if (!manual && LS.get('skipBuild', 0) === latest) return;
       const notes = String(j.body || j.name || '').slice(0, 400);
-      modal('Nouvelle version disponible', 'Build ' + latest + ' (installée : build ' + mine + ')' + (notes ? '\n\n' + esc(notes) : ''),
+      modal('Nouvelle version disponible', 'Alpha ' + latest + ' (installée : alpha ' + mine + ')' + (notes ? '\n\n' + esc(notes) : ''),
         [['Mettre à jour', () => startInstall(url)], ['Plus tard'], ['Ignorer cette version', () => LS.set('skipBuild', latest)]]);
-    } else if (manual) modal('Aucune mise à jour', 'Tu as déjà la dernière version (build ' + mine + ').', [['OK']]);
+    } else if (manual) modal('Aucune mise à jour', 'Tu as déjà la dernière version (alpha ' + mine + ').', [['OK']]);
   } catch (e) {
     if (manual) modal('Vérification impossible', esc(e.message || e), [['OK']]);
   }
@@ -975,6 +988,8 @@ function boot() {
   $('#me')._act = () => go('profiles');
   clock();
   setInterval(clock, 10000);
+  // Mobile : l'en-tête devient opaque quand on fait défiler
+  if (MOB) $('#view').addEventListener('scroll', e => $('#top').classList.toggle('solid', e.target.scrollTop > 20), { passive: true });
   if (!acc()) render('login');
   else {
     if (!profiles().length) saveProfiles([{ id: 'p' + Date.now(), name: 'Profil 1', color: 0, kids: false }]);

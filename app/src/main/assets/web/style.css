@@ -129,7 +129,7 @@ label{display:block;margin:0 48px 8px;color:#aaa;font-size:15px}
 #toast.on{opacity:1}
 
 /* =====================================================================
-   v3.1 — REFONTE VISUELLE (surcharge les règles ci-dessus)
+   REFONTE VISUELLE (surcharge les règles ci-dessus)
    ===================================================================== */
 html,body{font-family:"Netflix Sans",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:.1px}
 body{background:#0b0b0b}
@@ -235,8 +235,7 @@ label{color:rgba(255,255,255,.6)}
 #toast{background:rgba(35,35,35,.96);border:1px solid rgba(255,255,255,.1);border-radius:30px;padding:12px 28px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 
 /* =====================================================================
-   v3.2 — ANIMATIONS
-   (désactivables dans Réglages → Affichage si la TV rame)
+   ANIMATIONS (désactivables dans Réglages → Affichage)
    ===================================================================== */
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
@@ -340,3 +339,127 @@ body:not(.nohdr) #top{animation:topIn .5s cubic-bezier(.2,.8,.2,1) backwards}
 /* Mode « animations réduites » */
 body.lowfx *,body.lowfx *::before,body.lowfx *::after{animation:none!important}
 body.lowfx #splash{display:none}
+
+/* =====================================================================
+   ALPHA — FINITIONS DU DESIGN (TV et mobile)
+   ===================================================================== */
+.alpha{font-style:normal;font-size:10px;font-weight:800;letter-spacing:1.5px;color:#fff;background:#e50914;border-radius:4px;padding:2px 6px;margin-left:8px;align-self:center}
+#splash{flex-direction:column}
+#splash .alpha{font-size:15px;margin:16px 0 0;padding:4px 14px;animation:fadeIn .6s .9s backwards}
+.nb .ic,.nb .mo{display:none}
+.card.focus{box-shadow:0 0 0 2px #fff,0 0 0 7px rgba(255,255,255,.14),0 18px 40px rgba(0,0,0,.8)}
+.blk.act h2::before{content:"";display:inline-block;width:4px;height:17px;margin-right:10px;border-radius:2px;background:#e50914;vertical-align:-2px}
+#amb.on .ai{opacity:.62}
+#amb .as{background:linear-gradient(90deg,#0b0b0b 15%,rgba(11,11,11,.75) 38%,rgba(11,11,11,.15) 75%,rgba(11,11,11,.05)),linear-gradient(0deg,#0b0b0b 30%,rgba(11,11,11,.5) 58%,rgba(11,11,11,0) 85%),radial-gradient(ellipse at 100% 0,rgba(229,9,20,.12),rgba(0,0,0,0) 55%)}
+.dhead .btns .btn:first-child{background:#fff;color:#000}
+.dhead .btns .btn:first-child.focus{background:#e50914;color:#fff}
+.prof h1{background:linear-gradient(90deg,#fff,#d9d9d9);-webkit-background-clip:text;color:transparent}
+.meta b{letter-spacing:-.3px}
+
+/* =====================================================================
+   ALPHA — ÉDITION MOBILE (html.mob)
+   ===================================================================== */
+html.mob *{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;-webkit-touch-callout:none}
+html.mob .in{-webkit-user-select:text}
+html.mob,html.mob body{width:100%;height:100%;overflow:hidden}
+html.mob #splash{width:100%;height:100%}
+html.mob #splash b{font-size:34px}
+html.mob #amb{display:none}
+
+/* En-tête : logo à gauche, avatar à droite */
+html.mob #top{width:100%;height:56px;background:linear-gradient(180deg,rgba(0,0,0,.8),rgba(0,0,0,0));transition:background .3s,box-shadow .3s}
+html.mob #top.solid{background:rgba(11,11,11,.97);box-shadow:0 2px 14px rgba(0,0,0,.6)}
+html.mob #top .hdr{height:56px;padding:0 14px;justify-content:flex-end}
+html.mob #brand{left:16px;right:auto;height:56px}
+html.mob #brand b{margin-left:0;font-size:19px}
+html.mob #clock,html.mob #me .caret{display:none}
+html.mob .av{width:32px;height:32px;font-size:15px;border-radius:7px}
+html.mob #me.focus{background:none;transform:none}
+
+/* Barre d'onglets en bas */
+html.mob #navc{position:fixed;top:auto;bottom:0;left:0;right:0;transform:none;height:auto;display:flex;padding:6px 2px calc(6px + env(safe-area-inset-bottom));border-radius:0;border:none;border-top:1px solid rgba(255,255,255,.08);background:rgba(14,14,14,.97)}
+html.mob .nb{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;padding:4px 0;margin:0;border-radius:10px;font-size:10px;font-weight:500;color:rgba(255,255,255,.55)}
+html.mob .nb svg{width:22px;height:22px;display:block}
+html.mob .nb .mo{display:block}
+html.mob .nb span{margin-top:3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.mob .nb.on,html.mob .nb.focus{background:none;color:#fff;transform:none;box-shadow:none}
+html.mob .nb.on svg{color:#e50914}
+
+/* Zone défilante (défilement tactile natif) */
+html.mob #view{position:fixed;top:0;left:0;right:0;width:auto;bottom:calc(62px + env(safe-area-inset-bottom));overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
+html.mob body.nohdr #view{bottom:0}
+html.mob #view::-webkit-scrollbar,html.mob .track::-webkit-scrollbar{display:none}
+html.mob .pg,html.mob .page{position:relative;min-height:100%;overflow:visible}
+html.mob .scroller{transform:none!important;padding:64px 0 28px}
+html.mob body.nohdr .scroller{padding-top:24px}
+
+/* Rangées qui défilent au doigt */
+html.mob .blk{padding-bottom:20px}
+html.mob .blk h2{margin:0 16px 8px;font-size:16px;color:#fff}
+html.mob .blk.act h2{transform:none}
+html.mob .blk.act h2::before{display:none}
+html.mob .track{overflow-x:auto;overflow-y:hidden;padding:4px 16px 10px;transform:none!important;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+html.mob .track::after{content:"";flex:0 0 8px}
+html.mob .track>.card{margin-right:8px;scroll-snap-align:start}
+html.mob .rinfo{display:none!important}
+
+/* Cartes */
+html.mob .card{width:112px!important;height:168px!important;border-radius:6px;opacity:1!important;box-shadow:0 4px 12px rgba(0,0,0,.5);transition:transform .15s}
+html.mob .blk.big .card:not(.ch):not(.ep):not(.more):not(.ph){width:150px!important;height:225px!important}
+html.mob .card.ch{width:140px!important;height:80px!important}
+html.mob .card.ep{width:220px!important;height:124px!important}
+html.mob .card.focus{box-shadow:0 4px 12px rgba(0,0,0,.5);transform:none}
+html.mob .card:active{transform:scale(.95)}
+html.mob .card .bd,html.mob .card.focus::before,html.mob .card:not(.ep)::after{display:none}
+html.mob .card.focus .po{object-fit:cover}
+html.mob .card:not(.nopo):not(.ch):not(.ep) .tt{display:none!important}
+
+/* Grilles : 3 affiches (ou 2 chaînes) par ligne */
+html.mob .ph1{margin:4px 16px 14px;font-size:24px}
+html.mob .gline{padding:0 12px;margin-bottom:8px;gap:8px}
+html.mob .gline .card{margin-right:0;flex:0 0 calc((100% - 16px) / 3);width:auto!important;height:auto!important;aspect-ratio:2/3}
+html.mob .gline .card.ch{flex:0 0 calc((100% - 8px) / 2);aspect-ratio:16/9}
+html.mob .gline .card.focus{transform:none}
+
+/* Boutons, formulaires, réglages */
+html.mob .blk>.line:not(.track){padding:0 16px;flex-wrap:wrap;gap:8px}
+html.mob .btn{margin-right:0;padding:11px 18px;font-size:15px}
+html.mob .btn.focus{transform:none;box-shadow:none}
+html.mob .btn:active{transform:scale(.96)}
+html.mob label{margin:0 16px 6px}
+html.mob .in{width:100%;font-size:16px}
+html.mob .form h1{margin:24px 16px 18px;font-size:26px}
+html.mob .logo{margin:24px 16px 0;font-size:20px}
+html.mob .err,html.mob .about{margin-left:16px;margin-right:16px}
+html.mob .msg{padding:60px 20px;font-size:16px}
+html.mob .set .blk{margin:0 12px 12px;padding:16px 0}
+html.mob .set .blk h2,html.mob .set .blk .about,html.mob .set .blk label{margin-left:16px;margin-right:16px}
+html.mob .set .blk>.line:not(.track){padding:0 16px}
+
+/* Fiche détail : image en haut, infos dessous */
+html.mob .det .dbg{left:0;right:0;width:100%;height:62vw;transform-origin:50% 30%}
+html.mob .det .dshade{background:linear-gradient(0deg,#0b0b0b 0%,#0b0b0b calc(100% - 62vw),rgba(11,11,11,0) 100%)}
+html.mob .dhead{padding:calc(62vw - 60px) 16px 18px;max-width:none}
+html.mob .dhead h1{font-size:26px;margin-bottom:8px}
+html.mob .dhead .plot{font-size:15px;-webkit-line-clamp:6}
+html.mob .dhead .cast{white-space:normal;font-size:13px}
+html.mob .blk.dhead>.line{padding:0;flex-direction:column;align-items:stretch;gap:8px}
+html.mob .dhead .btn{justify-content:center}
+html.mob .seas>.line{overflow-x:auto;flex-wrap:nowrap!important}
+
+/* Profils */
+html.mob .prof{min-height:100%;padding:40px 16px}
+html.mob .prof h1{font-size:26px;margin-bottom:28px}
+html.mob .plist{flex-wrap:wrap;gap:18px 8px}
+html.mob .ptile{width:100px;margin:0}
+html.mob .pav{width:92px;height:92px;font-size:38px;border-radius:12px}
+html.mob .pn{font-size:14px;margin-top:8px}
+html.mob .pbtm{margin-top:30px;flex-wrap:wrap;gap:8px}
+
+/* Fenêtres et messages */
+html.mob #modal{width:100%;height:100%;padding:16px}
+html.mob #modal .box{width:100%;max-width:480px;padding:24px 20px}
+html.mob #modal h3{font-size:20px}
+html.mob #modal .mb{font-size:15px}
+html.mob .mbtns{flex-wrap:wrap;gap:8px}
+html.mob #toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:90%;font-size:14px;text-align:center}
