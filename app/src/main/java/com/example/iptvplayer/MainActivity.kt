@@ -188,6 +188,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun exit() { runOnUiThread { finish() } }
         @JavascriptInterface fun buildNumber(): Int = BuildConfig.BUILD_NUMBER
         @JavascriptInterface fun versionName(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun device(): String = BuildConfig.FLAVOR // "tv" ou "mobile"
         @JavascriptInterface fun installUpdate(url: String) { Thread { downloadUpdate(url) }.start() }
         @JavascriptInterface fun openUrl(url: String) {
             runOnUiThread {

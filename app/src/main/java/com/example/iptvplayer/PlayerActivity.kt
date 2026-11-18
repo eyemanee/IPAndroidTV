@@ -1,12 +1,15 @@
 package com.example.iptvplayer
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -22,6 +25,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import org.json.JSONObject
+import kotlin.math.abs
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlayerActivity : Activity() {
@@ -36,10 +40,13 @@ class PlayerActivity : Activity() {
     private lateinit var player: ExoPlayer
     private lateinit var view: PlayerView
     private lateinit var info: TextView
+    private lateinit var swipe: GestureDetector
     private val items = ArrayList<Item>()
     private var index = 0
     private var live = false
     private var retries = 0
+    private var hinted = false
+    private val mobile = BuildConfig.FLAVOR == "mobile"
     private val h = Handler(Looper.getMainLooper())
     private val hideInfo = Runnable { info.visibility = View.GONE }
     private val saver = object : Runnable {
@@ -49,6 +56,8 @@ class PlayerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Version mobile : lecture en paysage
+        if (mobile) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
         val root = FrameLayout(this)
         root.setBackgroundColor(Color.BLACK)
@@ -65,6 +74,21 @@ class PlayerActivity : Activity() {
             setMargins(48, 40, 48, 0)
         })
         setContentView(root)
+
+        // Mobile + direct : glisser vers le haut = chaîne suivante, vers le bas = chaîne précédente
+        swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (e1 == null || !live) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                val min = 60 * resources.displayMetrics.density
+                if (abs(dy) > abs(dx) * 1.5f && abs(dy) > min && abs(vy) > 250) {
+                    zap(if (dy < 0) 1 else -1)
+                    return true
+                }
+                return false
+            }
+        })
 
         val o = try { JSONObject(pending) } catch (e: Exception) { JSONObject() }
         val arr = o.optJSONArray("items")
@@ -87,7 +111,7 @@ class PlayerActivity : Activity() {
             .build()
 
         view.player = player
-        view.useController = !live
+        view.useController = !live || mobile
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
         view.isFocusable = true
         view.requestFocus()
@@ -112,7 +136,7 @@ class PlayerActivity : Activity() {
                     show("Reconnexion… ($retries/3)")
                     h.postDelayed({ player.prepare(); player.play() }, 1500L * retries)
                 } else {
-                    show("Lecture impossible (${error.errorCodeName}).\nLe flux est peut-être hors ligne ou le format n'est pas pris en charge par cette TV.", 0)
+                    show("Lecture impossible (${error.errorCodeName}).\nLe flux est peut-être hors ligne ou le format n'est pas pris en charge par cet appareil.", 0)
                 }
             }
         })
@@ -137,8 +161,14 @@ class PlayerActivity : Activity() {
         }
         player.prepare()
         player.playWhenReady = true
-        if (live) show("${i + 1}/${items.size}   ${it.title}")
-        else show(it.title + if (it.sub.isNotEmpty()) "\n${it.sub}" else "")
+        if (live) {
+            var t = "${i + 1}/${items.size}   ${it.title}"
+            if (mobile && !hinted && items.size > 1) {
+                hinted = true
+                t += "\nGlisse ↑ ↓ pour changer de chaîne"
+            }
+            show(t)
+        } else show(it.title + if (it.sub.isNotEmpty()) "\n${it.sub}" else "")
     }
 
     private fun show(t: String, ms: Long = 4000) {
@@ -158,6 +188,18 @@ class PlayerActivity : Activity() {
     private fun zap(dir: Int) {
         if (items.size < 2) return
         load((index + dir + items.size) % items.size, false)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (live && mobile && ::swipe.isInitialized && swipe.onTouchEvent(ev)) {
+            // Glissement reconnu : on annule le geste pour le lecteur (pas d'affichage des commandes)
+            val c = MotionEvent.obtain(ev)
+            c.action = MotionEvent.ACTION_CANCEL
+            super.dispatchTouchEvent(c)
+            c.recycle()
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

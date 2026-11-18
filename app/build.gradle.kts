@@ -17,8 +17,24 @@ android {
         minSdk = 21
         targetSdk = 34
         versionCode = buildNumber
-        versionName = "3.0.$buildNumber"
+        // Version alpha (appli privée)
+        versionName = "alpha-$buildNumber"
         buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
+        manifestPlaceholders["appLabel"] = "IPAndroidTV"
+    }
+
+    // Deux versions séparées : Android TV et mobile (téléphone / tablette)
+    flavorDimensions += "device"
+    productFlavors {
+        create("tv") {
+            dimension = "device"
+            // garde l'identifiant actuel -> met à jour l'appli déjà installée sur la TV
+        }
+        create("mobile") {
+            dimension = "device"
+            applicationIdSuffix = ".mobile"
+            manifestPlaceholders["appLabel"] = "IPAndroidTV Mobile"
+        }
     }
 
     signingConfigs {
