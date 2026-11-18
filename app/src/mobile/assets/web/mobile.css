@@ -1,0 +1,111 @@
+/* IPAndroidTV — design téléphone (chargé uniquement par l'appli téléphone, après style.css) */
+
+/* ---------- Performances : on coupe les effets coûteux ---------- */
+html.mob .pg,html.mob .scroller>*,html.mob .track>.card,html.mob .dhead>*,html.mob .det .dbg,
+html.mob .card .pb i,html.mob .blk.act .rinfo *,html.mob #top{animation:none!important}
+html.mob .card.focus::before{display:none}
+html.mob .scroller,html.mob .track{will-change:auto;transition:none}
+html.mob .card{box-shadow:none!important;transition:transform .12s ease}
+html.mob .blk.cv{content-visibility:auto;contain-intrinsic-size:1px 250px}
+@keyframes pulse{50%{opacity:.45}}
+html.mob .card.sk,html.mob .card.ph.ld,html.mob .hero.ld{background:#1c1c1e;animation:pulse 1.2s ease-in-out infinite!important}
+
+/* ---------- Fond ---------- */
+html.mob body{background:#0a0a0b}
+html.mob .page:not(.det)>.scroller::before{content:"";position:absolute;left:0;right:0;top:0;height:560px;z-index:-1;pointer-events:none;
+  background:radial-gradient(100% 70% at 15% 0,rgba(255,77,63,.26),rgba(255,77,63,0) 70%),radial-gradient(90% 60% at 95% 8%,rgba(150,70,255,.18),rgba(150,70,255,0) 70%)}
+
+/* ---------- Démarrage ---------- */
+html.mob #splash{background:#0a0a0b;animation:splashOut .35s ease .9s forwards}
+html.mob #splash img{width:92px;height:92px;margin-bottom:18px;animation:popIn .5s cubic-bezier(.2,.9,.3,1.3) both}
+html.mob #splash b{color:#fff;font-size:26px;font-weight:800;letter-spacing:-.3px;text-transform:none;text-shadow:none;animation:fadeIn .5s .15s both}
+html.mob #splash .alpha{margin-top:12px}
+
+/* ---------- En-tête ---------- */
+html.mob #top{height:58px;background:linear-gradient(180deg,rgba(10,10,11,.92) 0%,rgba(10,10,11,.6) 60%,rgba(10,10,11,0));box-shadow:none;transition:background .25s}
+html.mob #top.solid{background:rgba(10,10,11,.97);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+html.mob #top .hdr{height:58px;padding:0 10px 0 16px;justify-content:flex-end}
+html.mob #brand{left:16px;height:58px}
+html.mob #brand img{display:block;width:30px;height:30px;margin-right:10px}
+html.mob #brand b{margin:0;color:#fff;font-size:19px;font-weight:800;letter-spacing:-.3px;text-transform:none}
+html.mob #tools{display:flex;align-items:center;margin-right:4px}
+html.mob #tools .nb{flex:none;width:40px;height:40px;margin:0 2px;padding:0;border-radius:50%;justify-content:center;color:#fff;background:none}
+html.mob #tools .nb svg{display:block;width:23px;height:23px;color:#fff}
+html.mob #tools .nb span{display:none}
+html.mob #tools .nb.on{background:rgba(255,255,255,.14)}
+html.mob #tools .nb:active{background:rgba(255,255,255,.22)}
+html.mob #me{padding:4px}
+html.mob .av{width:32px;height:32px;border-radius:8px;font-size:15px}
+
+/* ---------- Barre d'onglets flottante ---------- */
+html.mob #navc{position:fixed;top:auto;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;transform:none;
+  height:64px;padding:6px;display:flex;align-items:stretch;border-radius:32px;border:1px solid rgba(255,255,255,.1);background:rgba(26,26,28,.96);box-shadow:0 12px 32px rgba(0,0,0,.6)}
+html.mob #navc .nb{flex:1 1 0;height:auto;margin:0 1px;padding:0;border-radius:26px;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.6);transition:background .18s,color .18s}
+html.mob #navc .nb svg{width:22px;height:22px}
+html.mob #navc .nb span{margin-top:4px}
+html.mob #navc .nb.on{background:rgba(255,255,255,.14);color:#fff}
+html.mob #navc .nb.on svg{color:#fff}
+
+/* ---------- Zone défilante ---------- */
+html.mob #view{top:0;bottom:0;overscroll-behavior-y:contain}
+html.mob .scroller{padding:66px 0 112px}
+html.mob body.nohdr .scroller{padding:24px 0 40px}
+
+/* ---------- Affiche à la une ---------- */
+html.mob .hero{position:relative;display:block;margin:6px 16px 26px;height:calc((100vw - 32px) * 1.4);max-height:620px;border-radius:20px;overflow:hidden;
+  background:#1c1c1e center top/cover no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 18px 40px rgba(0,0,0,.5)}
+html.mob .hero::after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(0deg,rgba(0,0,0,.95) 0%,rgba(0,0,0,.6) 30%,rgba(0,0,0,0) 58%)}
+html.mob .hero.ld::after{display:none}
+html.mob .hero .hc{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:0 18px 18px;text-align:center}
+html.mob .hero .tag{display:inline-flex;align-items:center;margin-bottom:8px;font-size:11px;font-weight:800;letter-spacing:2.5px;color:rgba(255,255,255,.85)}
+html.mob .hero .tag img{width:18px;height:18px;margin-right:7px}
+html.mob .hero h1{margin-bottom:8px;font-size:30px;font-weight:900;line-height:1.05;letter-spacing:-.6px;text-shadow:0 2px 12px rgba(0,0,0,.6);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html.mob .hero .hm{margin-bottom:14px;font-size:13px;font-weight:500;color:rgba(255,255,255,.75)}
+html.mob .hero .hb{display:flex;gap:10px}
+html.mob .hero .btn{flex:1 1 0;justify-content:center;margin:0;padding:12px 0;font-size:15px}
+html.mob .hero .btn:not(.pri),html.mob .hero .btn:not(.pri).focus{background:rgba(255,255,255,.2);color:#fff}
+
+/* ---------- Rangées et cartes ---------- */
+html.mob .blk{padding-bottom:22px}
+html.mob .blk h2{margin:0 16px 10px;font-size:17px;font-weight:700;letter-spacing:-.2px;color:#fff}
+html.mob .track{padding:2px 16px 4px}
+html.mob .card{border-radius:10px;background:#1c1c1e}
+html.mob .card:active{transform:scale(.96)}
+html.mob .card.nopo{background:linear-gradient(145deg,#2a2a2d,#161618)}
+html.mob .card.ch,html.mob .card.ch.focus{border-radius:12px;background:#1c1c1e;transform:none}
+html.mob .card.ch .po{padding:10px 16px 26px}
+html.mob .card.more,html.mob .card.ph,html.mob .card.more.focus,html.mob .card.ph.focus{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:rgba(255,255,255,.75);border-radius:10px}
+html.mob .card.more.focus small{color:#777}
+html.mob .ph1{margin:6px 16px 14px;font-size:26px;font-weight:800;letter-spacing:-.4px}
+
+/* ---------- Boutons et champs ---------- */
+html.mob .btn{border-radius:999px;background:rgba(255,255,255,.12);font-weight:700}
+html.mob .btn.focus,html.mob .btn.danger.focus{background:rgba(255,255,255,.12);color:#fff}
+html.mob .btn:active{background:rgba(255,255,255,.22)}
+html.mob .btn.sel,html.mob .btn.sel.focus{background:#fff;color:#000;box-shadow:none}
+html.mob .dhead .btns .btn:first-child,html.mob .dhead .btns .btn:first-child.focus,
+html.mob .hero .btn.pri,html.mob .hero .btn.pri.focus,html.mob .mbtns .btn:first-child{background:#fff;color:#000}
+html.mob .in{border-radius:14px;border-color:transparent;background:rgba(255,255,255,.08)}
+html.mob .in.focus,html.mob .in:focus{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.1)}
+
+/* ---------- Réglages ---------- */
+html.mob .set .blk{margin:0 12px 12px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
+html.mob .set .blk h2{font-size:16px}
+html.mob .about{font-size:14px;line-height:1.55}
+
+/* ---------- Fiche détail ---------- */
+html.mob .det .dbg{height:70vw}
+html.mob .det .dshade{background:linear-gradient(0deg,#0a0a0b 0%,#0a0a0b calc(100% - 70vw),rgba(10,10,11,.2) calc(100% - 30vw),rgba(10,10,11,0) 100%)}
+html.mob .dhead{padding:calc(70vw - 70px) 16px 18px}
+html.mob .dhead h1{font-size:28px;font-weight:900;letter-spacing:-.5px}
+
+/* ---------- Profils ---------- */
+html.mob .pav{border-radius:16px}
+
+/* ---------- Fenêtres : panneau qui monte du bas ---------- */
+@keyframes sheet{from{transform:translateY(100%)}}
+html.mob #modal{align-items:flex-end;padding:0;background:rgba(0,0,0,.6)}
+html.mob #modal .box{max-width:560px;border-radius:24px 24px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));animation:sheet .28s cubic-bezier(.2,.8,.2,1) backwards}
+html.mob .mbtns .btn{flex:1 1 auto;justify-content:center}
+html.mob #toast{bottom:calc(92px + env(safe-area-inset-bottom));border-radius:999px}

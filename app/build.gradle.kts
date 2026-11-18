@@ -21,9 +21,10 @@ android {
         versionName = "alpha-$buildNumber"
         buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
         manifestPlaceholders["appLabel"] = "IPAndroidTV"
+        manifestPlaceholders["appIcon"] = "@drawable/ic_launcher"
     }
 
-    // Deux versions séparées : Android TV et mobile (téléphone / tablette)
+    // Deux applis séparées : Android TV et téléphone / tablette (même nom : IPAndroidTV)
     flavorDimensions += "device"
     productFlavors {
         create("tv") {
@@ -32,8 +33,11 @@ android {
         }
         create("mobile") {
             dimension = "device"
+            // identifiant interne différent (invisible) pour pouvoir installer les deux
             applicationIdSuffix = ".mobile"
-            manifestPlaceholders["appLabel"] = "IPAndroidTV Mobile"
+            manifestPlaceholders["appLabel"] = "IPAndroidTV"
+            // nouveau logo (PNG générés depuis logo/logo.svg par GitHub Actions)
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_logo"
         }
     }
 

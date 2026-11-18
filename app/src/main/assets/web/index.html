@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>
-  // Version mobile : mise en page adaptée à l'écran du téléphone ; version TV : 1280×720
+  // Appli téléphone : mise en page adaptée à l'écran du téléphone ; appli TV : 1280×720
   if (window.Native && Native.device && Native.device() === 'mobile') {
     document.write('<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">');
     document.documentElement.className = 'mob';
@@ -11,6 +11,7 @@
 </script>
 <title>IPAndroidTV</title>
 <link rel="stylesheet" href="style.css">
+<script>if (document.documentElement.className === 'mob') document.write('<link rel="stylesheet" href="mobile.css">');</script>
 </head>
 <body class="nohdr">
 <div id="splash"><b>IPAndroidTV</b><i class="alpha">ALPHA</i></div>
@@ -36,5 +37,6 @@
 <div id="modal" class="hidden"></div>
 <div id="toast"></div>
 <script src="app.js"></script>
+<script>if (document.documentElement.className === 'mob') document.write('<script src="mobile.js"><\/script>');</script>
 </body>
 </html>
