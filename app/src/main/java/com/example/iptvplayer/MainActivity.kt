@@ -30,6 +30,11 @@ class MainActivity : Activity() {
     private var pendingApk: File? = null
     private val ua = "VLC/3.0.20 LibVLC/3.0.20"
 
+    /** Serveur local d'appairage (actif uniquement pendant l'écran « Ajouter depuis le téléphone »). */
+    @Volatile private var pair: PairServer? = null
+    private val idRe = Regex("[a-z0-9]{1,40}")
+    private fun playlistDir() = File(filesDir, "playlists")
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,8 +59,9 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                 val u = r.url
-                if (u.host == "appassets.androidplatform.net" && u.path == "/proxy") {
-                    return proxy(u.getQueryParameter("u") ?: "")
+                if (u.host == "appassets.androidplatform.net") {
+                    if (u.path == "/proxy") return proxy(u.getQueryParameter("u") ?: "")
+                    if (u.path == "/localfile") return localFile(u.getQueryParameter("id") ?: "")
                 }
                 return loader.shouldInterceptRequest(u)
             }
@@ -98,8 +104,17 @@ class MainActivity : Activity() {
             WebResourceResponse(type, "utf-8", code, if (code >= 400) "Error" else "OK", cors, stream)
         } catch (e: Exception) {
             WebResourceResponse("text/plain", "utf-8", 502, "Bad Gateway", cors,
-                ByteArrayInputStream((e.message ?: "erreur").toByteArray()))
+                ByteArrayInputStream((e.message ?: "error").toByteArray()))
         }
+    }
+
+    /* ---------- Playlists importées depuis le téléphone (stockées dans l'appli) ---------- */
+    private fun localFile(id: String): WebResourceResponse {
+        val h = mapOf("Cache-Control" to "no-store")
+        val f = File(playlistDir(), "$id.m3u")
+        if (!idRe.matches(id) || !f.isFile)
+            return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, ByteArrayInputStream(ByteArray(0)))
+        return WebResourceResponse("text/plain", "utf-8", 200, "OK", h, f.inputStream())
     }
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
@@ -132,7 +147,7 @@ class MainActivity : Activity() {
             js("App.updProgress(100)")
             runOnUiThread { install(f) }
         } catch (e: Exception) {
-            js("App.updError(${JSONObject.quote(e.message ?: "erreur réseau")})")
+            js("App.updError(${JSONObject.quote(e.message ?: "network error")})")
         }
     }
 
@@ -195,9 +210,35 @@ class MainActivity : Activity() {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Aucun navigateur installé. Adresse : $url", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, url, Toast.LENGTH_LONG).show()
                 }
             }
+        }
+
+        /* --- Ajout d'un compte depuis le téléphone (réseau local uniquement) --- */
+        @JavascriptInterface fun pairStart(page: String): String {
+            pair?.stop()
+            pair = null
+            val ip = PairServer.localIp() ?: return "{\"ok\":false,\"err\":\"nonet\"}"
+            val s = PairServer(playlistDir(), page) { json ->
+                js("window.App&&App.onPair(${JSONObject.quote(json)})")
+            }
+            if (!s.start()) return "{\"ok\":false,\"err\":\"fail\"}"
+            pair = s
+            val url = "http://$ip:${s.port}/${s.token}"
+            return try {
+                JSONObject().put("ok", true).put("url", url).put("qr", PairServer.qrSvg(url)).toString()
+            } catch (e: Exception) {
+                JSONObject().put("ok", true).put("url", url).put("qr", "").toString()
+            }
+        }
+        @JavascriptInterface fun pairStop() {
+            pair?.stop()
+            pair = null
+        }
+        @JavascriptInterface fun pairStatus(json: String) { pair?.status = json }
+        @JavascriptInterface fun deletePlaylist(id: String) {
+            if (idRe.matches(id)) File(playlistDir(), "$id.m3u").delete()
         }
     }
 
@@ -207,6 +248,12 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) install(it)
         }
         if (::web.isInitialized) web.evaluateJavascript("window.App&&App.onResume()", null)
+    }
+
+    override fun onDestroy() {
+        pair?.stop()
+        pair = null
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")
