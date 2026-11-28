@@ -13,8 +13,9 @@
   tools.id = 'tools';
   ['search', 'settings'].forEach(p => { const n = $('.nb[data-page="' + p + '"]'); if (n) tools.appendChild(n); });
   if (hdr && me) hdr.insertBefore(tools, me);
+  // Libellé court pour la barre du bas (traduit, suit les changements de langue)
   const lv = $('.nb[data-page="live"] span');
-  if (lv) lv.textContent = 'Direct';
+  if (lv) { lv.dataset.i18n = 'live_now'; lv.textContent = t('live_now'); }
 
   /* ---------- Performances ---------- */
   // Images décodées hors du fil principal
@@ -26,7 +27,7 @@
   };
   // Rangées hors écran non dessinées (content-visibility)
   const _rowBlk = rowBlk;
-  rowBlk = function (t, o) { const b = _rowBlk(t, o); b.classList.add('cv'); return b; };
+  rowBlk = function (ti, o) { const b = _rowBlk(ti, o); b.classList.add('cv'); return b; };
   // Moins de cartes par rangée (le reste via « Voir tout »)
   const _fillRow = fillRow;
   fillRow = function (b, items, o) { return _fillRow(b, items, Object.assign({ max: 30 }, o)); };
@@ -64,12 +65,12 @@
     h.classList.remove('ld');
     h.style.backgroundImage = 'url("' + cssu(it.poster) + '")';
     const meta = [it.genre, it.year, it.rating && +it.rating > 0 ? '★ ' + it.rating : ''].filter(Boolean).map(esc).join(' · ');
-    h.innerHTML = '<div class="hc"><div class="tag"><img src="logo.svg" alt="">' + (it.type === 'series' ? 'SÉRIE' : 'FILM') + '</div>' +
+    h.innerHTML = '<div class="hc"><div class="tag"><img src="logo.svg" alt="">' + esc((it.type === 'series' ? t('nav_series') : t('nav_movies')).toUpperCase()) + '</div>' +
       '<h1>' + esc(it.title) + '</h1>' + (meta ? '<div class="hm">' + meta + '</div>' : '') + '<div class="hb"></div></div>';
     const hb = $('.hb', h);
-    hb.appendChild(btn('▶  Lecture', () => (it.type === 'vod' ? playVod(it, true) : go('detail', it)), 'pri'));
+    hb.appendChild(btn('▶  ' + t('play'), () => (it.type === 'vod' ? playVod(it, true) : go('detail', it)), 'pri'));
     const fb = btn('', () => { toggleFav(it); fu(); });
-    const fu = () => { fb.textContent = (isFav(it.id) ? '✓' : '＋') + '  Ma liste'; };
+    const fu = () => { fb.textContent = (isFav(it.id) ? '✓' : '＋') + '  ' + t('nav_mylist'); };
     fu();
     hb.appendChild(fb);
     h.addEventListener('click', e => { if (!e.target.closest('.btn')) go('detail', it); });
@@ -95,6 +96,7 @@
   const _set = PAGES.settings;
   PAGES.settings = async v => {
     await _set(v);
-    $$('.about', v).forEach(p => { p.innerHTML = p.innerHTML.replace(' · édition mobile', ''); });
+    const ed = ' · ' + esc(t('ed_mob'));
+    $$('.about', v).forEach(p => { p.innerHTML = p.innerHTML.replace(ed, ''); });
   };
 })();

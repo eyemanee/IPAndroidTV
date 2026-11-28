@@ -1,14 +1,18 @@
 'use strict';
 /* IPAndroidTV alpha — fait par Eyemane — aymane.one */
+/* Textes : voir i18n.js (fonction t). */
 
 const N = window.Native || {
   play: j => console.log('play', j), progress: () => '0', progressAll: () => '{}', clearProgress: () => {},
   showKeyboard: () => {}, hideKeyboard: () => {}, exit: () => {}, buildNumber: () => 0, versionName: () => 'dev',
-  device: () => 'tv', installUpdate: u => window.open(u), openUrl: u => window.open(u)
+  device: () => 'tv', installUpdate: u => window.open(u), openUrl: u => window.open(u),
+  pairStart: () => '{"ok":false,"err":"fail"}', pairStop: () => {}, pairStatus: () => {}, deletePlaylist: () => {}
 };
+const has = f => typeof N[f] === 'function';
 const REPO = 'eyemanee/IPAndroidTV';
 const COLORS = ['#e50914', '#2f7de1', '#f2a516', '#1fa463', '#8b4fd8'];
-const NOHDR = ['login', 'profiles', 'pedit', 'accounts'];
+const FREE = ['login', 'welcome', 'olang', 'otheme', 'ohow', 'pair']; // pages accessibles sans compte
+const NOHDR = ['login', 'profiles', 'pedit', 'accounts', 'welcome', 'olang', 'otheme', 'ohow', 'pair'];
 const MAX_PROFILES = 5;
 const MOB = document.documentElement.classList.contains('mob'); // édition mobile
 
@@ -19,15 +23,16 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const cssu = s => String(s || '').replace(/["'()\s]/g, c => '%' + ('0' + c.charCodeAt(0).toString(16).toUpperCase()).slice(-2));
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const pad = n => (n < 10 ? '0' : '') + n;
-const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const hm = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const fmtT = ms => { const m = Math.floor(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + pad(m % 60) : m + ' min'; };
 const initial = n => (String(n || '').trim()[0] || '?').toUpperCase();
 const hash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const b64 = s => { try { return decodeURIComponent(escape(atob(s))); } catch (e) { return s || ''; } };
+const colon = () => (LANG === 'fr' ? ' : ' : ': ');
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('v3.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('v3.' + k, JSON.stringify(v)); } catch (e) { toast('Stockage plein'); } },
+  set(k, v) { try { localStorage.setItem('v3.' + k, JSON.stringify(v)); } catch (e) { toast(t('storage_full')); } },
   del(k) { localStorage.removeItem('v3.' + k); },
   delPrefix(p) { Object.keys(localStorage).forEach(k => { if (k.indexOf('v3.' + p) === 0) localStorage.removeItem(k); }); }
 };
@@ -53,12 +58,18 @@ const ADULT = /adult|xxx|\+ ?18|18 ?\+|porn|érotique|erotic/i;
 const px = u => '/proxy?u=' + encodeURIComponent(u);
 async function getText(u) {
   const r = await fetch(px(u));
-  if (!r.ok) throw new Error('Serveur injoignable (HTTP ' + r.status + ')');
+  if (!r.ok) throw new Error(t('err_http', { c: r.status }));
   return r.text();
 }
 async function getJSON(u) {
-  const t = await getText(u);
-  try { return JSON.parse(t); } catch (e) { throw new Error('Réponse invalide du serveur'); }
+  const tx = await getText(u);
+  try { return JSON.parse(tx); } catch (e) { throw new Error(t('err_json')); }
+}
+// Playlist importée depuis le téléphone (stockée dans l'appli)
+async function localText(id) {
+  const r = await fetch('/localfile?id=' + encodeURIComponent(id));
+  if (!r.ok) throw new Error(t('file_missing'));
+  return r.text();
 }
 const base = a => a.server.replace(/\/+$/, '');
 function api(action, params) {
@@ -82,16 +93,16 @@ const nSer = s => ({ id: 'series:' + s.series_id, type: 'series', sid: s.series_
   year: String(s.releaseDate || s.release_date || '').slice(0, 4), rating: s.rating || '', cat: String(s.category_id), added: +s.last_modified || 0 });
 const nLive = s => ({ id: 'live:' + s.stream_id, type: 'live', sid: s.stream_id, title: s.name || '', poster: s.stream_icon || '', cat: String(s.category_id) });
 
-function parseM3U(t) {
+function parseM3U(txt) {
   const out = { live: [], vod: [], series: [] };
   let cur = null;
-  t.split(/\r?\n/).forEach(raw => {
+  txt.split(/\r?\n/).forEach(raw => {
     const l = raw.trim();
     if (!l) return;
     if (l.indexOf('#EXTINF') === 0) {
       const at = k => { const m = l.match(new RegExp(k + '="([^"]*)"', 'i')); return m ? m[1] : ''; };
       const q = l.lastIndexOf('"'), c = l.indexOf(',', q + 1);
-      cur = { title: (c >= 0 ? l.slice(c + 1) : '').trim() || at('tvg-name') || 'Sans nom', poster: at('tvg-logo'), cat: at('group-title') || 'Autres' };
+      cur = { title: (c >= 0 ? l.slice(c + 1) : '').trim() || at('tvg-name') || t('no_name'), poster: at('tvg-logo'), cat: at('group-title') || t('others') };
     } else if (l[0] !== '#' && cur) {
       const type = /\/(movie|series)\//i.test(l) || /\.(mp4|mkv|avi)(\?|$)/i.test(l) ? 'vod' : 'live';
       out[type].push({ id: type + ':m' + hash(l), type, title: cur.title, poster: cur.poster, cat: cur.cat, url: l });
@@ -100,7 +111,7 @@ function parseM3U(t) {
   });
   return out;
 }
-const m3u = () => cached('m3u', () => getText(acc().url).then(parseM3U));
+const m3u = () => cached('m3u', () => { const a = acc(); return (a.file ? localText(a.file) : getText(a.url)).then(parseM3U); });
 
 async function cats(type) {
   let list;
@@ -174,7 +185,7 @@ const isFav = id => favs().some(f => f.id === id);
 function toggleFav(it) {
   const f = favs(), on = f.some(x => x.id === it.id);
   LS.set(pk('fav'), on ? f.filter(x => x.id !== it.id) : [slim(it)].concat(f));
-  toast(on ? 'Retiré de Ma liste' : 'Ajouté à Ma liste');
+  toast(t(on ? 'fav_off' : 'fav_on'));
 }
 function continueItems() {
   const all = progAll();
@@ -234,7 +245,7 @@ function focus(el) {
   const sc = el.closest('.scroller');
   if (sc && !MOB) { const b = el.closest('.blk'); if (b && sc._onRow) sc._onRow(b); vscroll(sc, el); }
 }
-function offTop(e, sc) { let t = 0; while (e && e !== sc) { t += e.offsetTop; e = e.offsetParent; } return t; }
+function offTop(e, sc) { let y = 0; while (e && e !== sc) { y += e.offsetTop; e = e.offsetParent; } return y; }
 function vscroll(sc, el) {
   const tgt = el.closest('.blk') || el.closest('.line') || el;
   const vh = sc.parentNode.clientHeight;
@@ -257,14 +268,14 @@ function move(dir) {
     return;
   }
   const L = lines();
-  const t = L[L.indexOf(line) + (dir === 'down' ? 1 : -1)];
-  if (!t) return;
+  const tl = L[L.indexOf(line) + (dir === 'down' ? 1 : -1)];
+  if (!tl) return;
   let el = null;
-  if (t.classList.contains('track')) el = (t._last && t.contains(t._last)) ? t._last : $('.f', t);
+  if (tl.classList.contains('track')) el = (tl._last && tl.contains(tl._last)) ? tl._last : $('.f', tl);
   else {
     const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2;
     let bd = 1e9;
-    $$('.f', t).forEach(e => { const b = e.getBoundingClientRect(); const d = Math.abs(b.left + b.width / 2 - cx); if (d < bd) { bd = d; el = e; } });
+    $$('.f', tl).forEach(e => { const b = e.getBoundingClientRect(); const d = Math.abs(b.left + b.width / 2 - cx); if (d < bd) { bd = d; el = e; } });
   }
   focus(el);
 }
@@ -302,8 +313,9 @@ document.addEventListener('contextmenu', e => { const f = e.target.closest('.f')
 
 /* ---------- Pages ---------- */
 function render(name, arg, k) {
-  if (!acc() && name !== 'login') { name = 'login'; arg = null; }
-  else if (!S.profId && NOHDR.indexOf(name) < 0) { name = 'profiles'; arg = null; }
+  if (page && page.name === 'pair' && name !== 'pair' && has('pairStop')) N.pairStop(); // serveur local arrêté dès qu'on quitte l'écran
+  if (!acc() && FREE.indexOf(name) < 0) { name = 'login'; arg = null; }
+  else if (acc() && !S.profId && NOHDR.indexOf(name) < 0) { name = 'profiles'; arg = null; }
   page = { name: name, arg: arg };
   setAmb('');
   document.body.classList.toggle('nohdr', NOHDR.indexOf(name) >= 0 || !S.profId);
@@ -317,13 +329,13 @@ function render(name, arg, k) {
   if (cur) cur.classList.remove('focus');
   cur = null;
   const alive = () => v.parentNode === view;
-  v.innerHTML = '<div class="msg">Chargement…</div>';
+  v.innerHTML = '<div class="msg">' + esc(t('loading')) + '</div>';
   Promise.resolve().then(() => PAGES[name](v, arg))
-    .catch(e => { if (alive()) v.innerHTML = '<div class="msg">' + esc(e.message || e) + '<br><br><small>Vérifie ta connexion ou ton compte dans Réglages.</small></div>'; })
+    .catch(e => { if (alive()) v.innerHTML = '<div class="msg">' + esc(e.message || e) + '<br><br><small>' + esc(t('check_conn')) + '</small></div>'; })
     .then(() => {
       if (!alive()) return;
-      const t = (k && $$('.f', v).find(x => x.dataset.k === k)) || $('.f', v) || $('.nb.on') || $('#me');
-      if (modalOpen()) $('#modal')._prev = t; else focus(t);
+      const tg = (k && $$('.f', v).find(x => x.dataset.k === k)) || $('.ob .f.sel', v) || $('.f', v) || $('.nb.on') || $('#me');
+      if (modalOpen()) $('#modal')._prev = tg; else focus(tg);
     });
 }
 function go(name, arg) {
@@ -338,7 +350,7 @@ function back() {
   if (page && page.name === 'profiles' && page.arg && page.arg.manage) { render('profiles'); return true; }
   if (page && ['home', 'profiles', 'login'].indexOf(page.name) < 0 && S.profId) { render('home'); return true; }
   if (!MOB && page && page.name === 'home' && cur && !cur.closest('#top')) { focus($('.nb.on')); return true; }
-  modal('Quitter IPAndroidTV ?', '', [['Quitter', () => N.exit()], ['Annuler']]);
+  modal(t('quit_q'), '', [[t('quit'), () => N.exit()], [t('cancel')]]);
   return true;
 }
 function mkScroller(v, mode, html) {
@@ -372,12 +384,12 @@ function infoHTML(it) {
     const e = (it.epgNow || []).filter(x => x.end > Date.now());
     const n = e[0], nx = e[1];
     return '<div class="meta">' + esc(it.title) + (n ? '<span class="dot">•</span>' + hm(n.start) + ' – ' + hm(n.end) : '') + '</div>' +
-      '<p>' + (n ? esc(n.title) + (nx ? ' <span class="nx">· Ensuite ' + hm(nx.start) + ' : ' + esc(nx.title) + '</span>' : '') : 'En direct') + '</p>' +
-      '<div class="hint">OK : regarder · Appui long sur OK : favori</div>';
+      '<p>' + (n ? esc(n.title) + (nx ? ' <span class="nx">· ' + esc(t('next')) + ' ' + hm(nx.start) + colon() + esc(nx.title) + '</span>' : '') : esc(t('live_now'))) + '</p>' +
+      '<div class="hint">' + esc(t('hint_live')) + '</div>';
   }
   const m = metaLine(it);
   return '<div class="meta"><b>' + esc(it.title) + '</b>' + (m ? '<span class="dot">•</span>' + m : '') + '</div><p>' + esc(it.plot || '') + '</p>' +
-    (it.type === 'ep' ? '' : '<div class="hint">Appui long sur OK : ajouter à Ma liste</div>');
+    (it.type === 'ep' ? '' : '<div class="hint">' + esc(t('hint_fav')) + '</div>');
 }
 const isWide = c => !!c.closest('.track') && !/\b(ch|ep|more|ph)\b/.test(c.className);
 function setBd(c, it) {
@@ -441,33 +453,33 @@ function rowBlk(title, opts) {
 }
 function fillRow(b, items, opts) {
   opts = opts || {};
-  const t = $('.track', b);
-  t.innerHTML = ''; t.style.transform = ''; t._last = null;
+  const tr = $('.track', b);
+  tr.innerHTML = ''; tr.style.transform = ''; tr._last = null;
   const max = opts.max || 60;
-  items.slice(0, max).forEach(it => t.appendChild(card(it, items)));
+  items.slice(0, max).forEach(it => tr.appendChild(card(it, items)));
   if (items.length > max && opts.more) {
     const m = document.createElement('div');
     m.className = 'f card more';
-    m.innerHTML = 'Voir tout<small>' + items.length + ' titres</small>';
+    m.innerHTML = esc(t('see_all')) + '<small>' + esc(t('n_titles', { n: items.length })) + '</small>';
     m._act = () => go('grid', opts.more);
-    t.appendChild(m);
+    tr.appendChild(m);
   }
 }
 function phRow(b, txt, retry) {
-  const t = $('.track', b);
-  t.innerHTML = '';
+  const tr = $('.track', b);
+  tr.innerHTML = '';
   const p = document.createElement('div');
-  const ld = txt === 'Chargement…';
+  const ld = txt === t('loading');
   p.className = 'f card ph' + (ld ? ' ld' : '');
   p.textContent = txt;
   if (retry) p._act = retry;
-  t.appendChild(p);
+  tr.appendChild(p);
   // Cartes « squelettes » animées pendant le chargement (non sélectionnables)
   if (ld) for (let i = 0; i < 7; i++) {
     const s = document.createElement('div');
     s.className = 'card sk';
     s.style.animationDelay = (i * 0.08) + 's';
-    t.appendChild(s);
+    tr.appendChild(s);
   }
 }
 function lazyRows(sc, defs) {
@@ -475,7 +487,7 @@ function lazyRows(sc, defs) {
     const b = rowBlk(d.title, d.opts);
     b._d = d;
     sc.appendChild(b);
-    if (d.items) { fillRow(b, d.items, d.opts); b._s = 2; } else phRow(b, 'Chargement…');
+    if (d.items) { fillRow(b, d.items, d.opts); b._s = 2; } else phRow(b, t('loading'));
     return b;
   });
   const load = b => {
@@ -484,12 +496,12 @@ function lazyRows(sc, defs) {
     b._d.load().then(items => {
       b._s = 2;
       const had = cur && b.contains(cur);
-      if (!items.length) { if (had) { phRow(b, 'Aucun contenu'); focus($('.f', b)); } else b.remove(); return; }
+      if (!items.length) { if (had) { phRow(b, t('no_content')); focus($('.f', b)); } else b.remove(); return; }
       fillRow(b, items, b._d.opts);
       if (had) focus($('.f', b));
     }).catch(() => {
       b._s = 0;
-      phRow(b, 'Erreur — OK pour réessayer', () => load(b));
+      phRow(b, t('err_retry'), () => load(b));
       if (cur && b.contains(cur)) focus($('.f', b));
     });
   };
@@ -517,25 +529,25 @@ const PAGES = {};
 
 /* Accueil */
 PAGES.home = async v => {
-  const r = await Promise.all(['vod', 'series', 'live'].map(t => cats(t).catch(() => [])));
+  const r = await Promise.all(['vod', 'series', 'live'].map(ty => cats(ty).catch(() => [])));
   const vc = r[0], scs = r[1], lc = r[2];
   const sc = mkScroller(v, 'top');
   const defs = [];
   const feat = vc[0] ? ['vod', vc[0]] : (scs[0] ? ['series', scs[0]] : null);
-  if (feat) defs.push({ title: 'À la une · ' + feat[1].name, load: () => streams(feat[0], feat[1].id).then(l => l.slice().sort((a, b) => b.added - a.added)),
+  if (feat) defs.push({ title: t('featured') + ' · ' + feat[1].name, load: () => streams(feat[0], feat[1].id).then(l => l.slice().sort((a, b) => b.added - a.added)),
     opts: { big: true, more: { type: feat[0], cat: feat[1].id, title: feat[1].name } } });
-  const cont = continueItems(); if (cont.length) defs.push({ title: 'Reprendre la lecture', items: cont });
-  const f = favs(); if (f.length) defs.push({ title: 'Ma liste', items: f });
-  const rl = hist().filter(h => h.type === 'live').slice(0, 20); if (rl.length) defs.push({ title: 'Chaînes regardées récemment', items: rl });
+  const cont = continueItems(); if (cont.length) defs.push({ title: t('continue_w'), items: cont });
+  const f = favs(); if (f.length) defs.push({ title: t('nav_mylist'), items: f });
+  const rl = hist().filter(h => h.type === 'live').slice(0, 20); if (rl.length) defs.push({ title: t('recent_ch'), items: rl });
   for (let i = 0; i < 5; i++) {
     [['vod', vc[i]], ['series', scs[i]]].forEach(p => {
-      const t = p[0], c = p[1];
-      if (!c || (feat && feat[0] === t && feat[1].id === c.id)) return;
-      defs.push({ title: (t === 'vod' ? 'Films · ' : 'Séries · ') + c.name, load: () => streams(t, c.id), opts: { more: { type: t, cat: c.id, title: c.name } } });
+      const ty = p[0], c = p[1];
+      if (!c || (feat && feat[0] === ty && feat[1].id === c.id)) return;
+      defs.push({ title: t(ty === 'vod' ? 'nav_movies' : 'nav_series') + ' · ' + c.name, load: () => streams(ty, c.id), opts: { more: { type: ty, cat: c.id, title: c.name } } });
     });
   }
   if (!vc.length && !scs.length) lc.slice(0, 10).forEach(c => defs.push({ title: c.name, load: () => streams('live', c.id), opts: { more: { type: 'live', cat: c.id, title: c.name } } }));
-  if (!defs.length) { v.innerHTML = '<div class="msg">Aucun contenu trouvé sur ce compte.</div>'; return; }
+  if (!defs.length) { v.innerHTML = '<div class="msg">' + esc(t('empty_acc')) + '</div>'; return; }
   lazyRows(sc, defs);
 };
 
@@ -545,12 +557,12 @@ async function catPage(v, type) {
   const sc = mkScroller(v, 'top');
   const defs = [];
   if (type === 'live') {
-    const fl = favs().filter(x => x.type === 'live'); if (fl.length) defs.push({ title: 'Chaînes favorites', items: fl });
-    const rl = hist().filter(h => h.type === 'live').slice(0, 20); if (rl.length) defs.push({ title: 'Regardées récemment', items: rl });
+    const fl = favs().filter(x => x.type === 'live'); if (fl.length) defs.push({ title: t('fav_ch'), items: fl });
+    const rl = hist().filter(h => h.type === 'live').slice(0, 20); if (rl.length) defs.push({ title: t('recent'), items: rl });
   }
   cs.forEach((c, i) => defs.push({ title: c.name, load: () => streams(type, c.id),
     opts: { big: type !== 'live' && i === 0, more: { type: type, cat: c.id, title: c.name } } }));
-  if (!defs.length) throw new Error('Aucune catégorie disponible.');
+  if (!defs.length) throw new Error(t('no_cat'));
   lazyRows(sc, defs);
 }
 PAGES.movies = v => catPage(v, 'vod');
@@ -565,43 +577,45 @@ PAGES.grid = async (v, a) => {
 };
 
 /* Ma liste */
+const TYPE_NAMES = () => ({ vod: t('nav_movies'), series: t('nav_series'), live: t('channels') });
 PAGES.mylist = async v => {
   const f = favs();
-  const sc = mkScroller(v, 'fit', '<h1 class="ph1">Ma liste</h1>');
-  if (!f.length) { sc.insertAdjacentHTML('beforeend', '<div class="msg">Ta liste est vide.<br>' + (MOB ? 'Appuie longuement sur une affiche' : 'Fais un appui long sur OK sur un film, une série ou une chaîne') + ' pour l’ajouter.</div>'); return; }
-  [['vod', 'Films'], ['series', 'Séries'], ['live', 'Chaînes']].forEach(p => {
-    const l = f.filter(x => x.type === p[0]);
+  const sc = mkScroller(v, 'fit', '<h1 class="ph1">' + esc(t('nav_mylist')) + '</h1>');
+  if (!f.length) { sc.insertAdjacentHTML('beforeend', '<div class="msg">' + esc(t('list_empty')) + '<br>' + esc(t(MOB ? 'list_how_mob' : 'list_how_tv')) + '</div>'); return; }
+  const tn = TYPE_NAMES();
+  ['vod', 'series', 'live'].forEach(ty => {
+    const l = f.filter(x => x.type === ty);
     if (!l.length) return;
-    sc.insertAdjacentHTML('beforeend', '<h2 class="ph1" style="font-size:22px">' + p[1] + '</h2>');
+    sc.insertAdjacentHTML('beforeend', '<h2 class="ph1" style="font-size:22px">' + esc(tn[ty]) + '</h2>');
     gridInto(sc, l);
   });
 };
 
 /* Recherche */
 PAGES.search = async v => {
-  const sc = mkScroller(v, 'fit', '<section class="blk"><h2>Recherche</h2><div class="line"><input class="f in" id="q" placeholder="Titre d’un film, d’une série ou d’une chaîne…"></div></section><div id="res"></div>');
+  const sc = mkScroller(v, 'fit', '<section class="blk"><h2>' + esc(t('nav_search')) + '</h2><div class="line"><input class="f in" id="q" placeholder="' + esc(t('search_ph')) + '"></div></section><div id="res"></div>');
   const q = $('#q', sc);
-  let t = null;
-  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => doSearch(q.value), 500); });
+  let tm = null;
+  q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => doSearch(q.value), 500); });
 };
 async function doSearch(s) {
   const res = $('#res');
   if (!res) return;
   s = norm(s).trim();
   if (s.length < 2) { res.innerHTML = ''; return; }
-  res.innerHTML = '<div class="msg">Recherche…</div>';
-  const out = [];
+  res.innerHTML = '<div class="msg">' + esc(t('searching')) + '</div>';
+  const out = [], tn = TYPE_NAMES();
   for (const type of ['vod', 'series', 'live']) {
     try {
       const allowed = {};
       (await cats(type)).forEach(c => { allowed[c.id] = 1; });
       const m = (await streams(type)).filter(i => allowed[i.cat] && norm(i.title).indexOf(s) >= 0).slice(0, 40);
-      if (m.length) out.push([{ vod: 'Films', series: 'Séries', live: 'Chaînes' }[type], m]);
+      if (m.length) out.push([tn[type], m]);
     } catch (e) { }
   }
   if (!document.body.contains(res)) return;
   res.innerHTML = '';
-  if (!out.length) { res.innerHTML = '<div class="msg">Aucun résultat</div>'; return; }
+  if (!out.length) { res.innerHTML = '<div class="msg">' + esc(t('no_result')) + '</div>'; return; }
   out.forEach(p => { const b = rowBlk(p[0]); fillRow(b, p[1]); res.appendChild(b); });
 }
 
@@ -619,24 +633,24 @@ PAGES.detail = async (v, it) => {
   const bg = d.backdrop || d.poster;
   v.innerHTML = '<div class="page det"><div class="dbg" style="background-image:url(\'' + cssu(bg) + '\')"></div><div class="dshade"></div>' +
     '<div class="scroller" data-mode="fit"><section class="blk dhead"><h1>' + esc(d.title) + '</h1><div class="meta">' + metaLine(d) + '</div>' +
-    '<p class="plot">' + esc(d.plot || '') + '</p>' + (d.cast ? '<p class="cast">Avec : ' + esc(d.cast) + '</p>' : '') +
+    '<p class="plot">' + esc(d.plot || '') + '</p>' + (d.cast ? '<p class="cast">' + esc(t('cast', { x: d.cast })) + '</p>' : '') +
     '<div class="line btns"></div></section></div></div>';
   const sc = $('.scroller', v), bl = $('.btns', v), all = progAll();
 
   if (it.type === 'vod') {
     const pr = all[progKey(it.id)];
     const can = pr && pr.p > 15000 && pr.p < pr.d * 0.95;
-    const b = btn(can ? '▶  Reprendre (' + fmtT(pr.p) + ')' : '▶  Lecture', () => playVod(d, true));
+    const b = btn('▶  ' + (can ? t('resume_t', { t: fmtT(pr.p) }) : t('play')), () => playVod(d, true));
     b.dataset.k = 'play'; bl.appendChild(b);
-    if (can) bl.appendChild(btn('↺  Depuis le début', () => playVod(d, false)));
+    if (can) bl.appendChild(btn('↺  ' + t('from_start'), () => playVod(d, false)));
   } else if (it.type === 'series') {
-    if (!eps.length) sc.insertAdjacentHTML('beforeend', '<div class="msg">Aucun épisode disponible.</div>');
+    if (!eps.length) sc.insertAdjacentHTML('beforeend', '<div class="msg">' + esc(t('no_eps')) + '</div>');
     const h = hist().find(x => x.id === it.id);
     let si = h && h.ep ? eps.findIndex(e => String(e.id) === String(h.ep)) : -1;
     if (si >= 0) { const pr = all[progKey('ep:' + eps[si].id)]; if (pr && pr.d > 0 && pr.p > pr.d * 0.95 && si < eps.length - 1) si++; }
     const e0 = eps[Math.max(0, si)];
     if (e0) {
-      const b = btn((si >= 0 ? '▶  Reprendre S' : '▶  Lecture S') + e0.season + ' E' + e0.num, () => playEp(d, eps, eps.indexOf(e0), true));
+      const b = btn('▶  ' + t(si >= 0 ? 'resume_ep' : 'play_ep', { s: e0.season, e: e0.num }), () => playEp(d, eps, eps.indexOf(e0), true));
       b.dataset.k = 'play'; bl.appendChild(b);
     }
     if (eps.length) {
@@ -645,25 +659,25 @@ PAGES.detail = async (v, it) => {
       const sb = document.createElement('section');
       sb.className = 'blk seas';
       sb.innerHTML = '<div class="line"></div>';
-      const eb = rowBlk('Épisodes');
+      const eb = rowBlk(t('episodes'));
       const showSeason = s => {
         const list = eps.filter(e => e.season === s);
-        const t = $('.track', eb);
-        t.innerHTML = ''; t.style.transform = ''; t._last = null;
+        const tr = $('.track', eb);
+        tr.innerHTML = ''; tr.style.transform = ''; tr._last = null;
         list.forEach(e => {
           const pr = all[progKey('ep:' + e.id)];
-          const item = { id: 'ep:' + e.id, type: 'ep', title: e.num + '. ' + (e.title || 'Épisode ' + e.num), poster: e.img || d.backdrop || d.poster,
+          const item = { id: 'ep:' + e.id, type: 'ep', title: e.num + '. ' + (e.title || t('episode', { n: e.num })), poster: e.img || d.backdrop || d.poster,
             plot: e.plot, dur: e.dur, genre: 'S' + e.season + ' E' + e.num, prog: pr && pr.d > 0 ? Math.max(3, Math.min(100, (pr.p / pr.d * 100) | 0)) : 0 };
           const c = card(item);
           c.classList.add('ep');
           c._act = () => playEp(d, eps, eps.indexOf(e), true);
           c._long = null;
-          t.appendChild(c);
+          tr.appendChild(c);
         });
         $$('.btn', sb).forEach(b => b.classList.toggle('sel', +b.dataset.s === s));
       };
       seasons.forEach(s => {
-        const b = btn('Saison ' + s, () => { showSeason(s); focus($('.card', eb)); });
+        const b = btn(t('season', { n: s }), () => { showSeason(s); focus($('.card', eb)); });
         b.dataset.s = s; b.dataset.k = 'season:' + s;
         $('.line', sb).appendChild(b);
       });
@@ -673,7 +687,7 @@ PAGES.detail = async (v, it) => {
     }
   }
   const fb = btn('', () => { toggleFav(d); fu(); });
-  const fu = () => { fb.textContent = (isFav(d.id) ? '✓' : '＋') + '  Ma liste'; };
+  const fu = () => { fb.textContent = (isFav(d.id) ? '✓' : '＋') + '  ' + t('nav_mylist'); };
   fu();
   bl.appendChild(fb);
 };
@@ -681,39 +695,39 @@ PAGES.detail = async (v, it) => {
 /* Profils (5 max par compte) */
 PAGES.profiles = async (v, a) => {
   const manage = !!(a && a.manage), ps = profiles();
-  v.innerHTML = '<div class="page prof"><h1>' + (manage ? 'Gérer les profils' : 'Qui regarde ?') + '</h1>' +
-    '<div class="line plist"></div><div class="line pbtm"></div><div class="accn">' + esc(acc().name) + ' · ' + ps.length + '/' + MAX_PROFILES + ' profils</div></div>';
+  v.innerHTML = '<div class="page prof"><h1>' + esc(t(manage ? 'manage_prof' : 'who')) + '</h1>' +
+    '<div class="line plist"></div><div class="line pbtm"></div><div class="accn">' + esc(acc().name) + ' · ' + esc(t('n_prof', { n: ps.length, m: MAX_PROFILES })) + '</div></div>';
   const l = $('.plist', v);
   ps.forEach(p => {
     const d = document.createElement('div');
     d.className = 'f ptile';
     d.dataset.k = 'prof:' + p.id;
     d.innerHTML = '<div class="pav" style="background:' + COLORS[p.color % COLORS.length] + '">' + esc(initial(p.name)) + (manage ? '<span class="pen">✎</span>' : '') + '</div>' +
-      '<div class="pn">' + esc(p.name) + (p.kids ? '<br><small>Enfant</small>' : '') + '</div>';
+      '<div class="pn">' + esc(p.name) + (p.kids ? '<br><small>' + esc(t('kid')) + '</small>' : '') + '</div>';
     d._act = () => manage ? go('pedit', { id: p.id }) : pickProfile(p.id);
     l.appendChild(d);
   });
   if (ps.length < MAX_PROFILES) {
     const d = document.createElement('div');
     d.className = 'f ptile';
-    d.innerHTML = '<div class="pav add">+</div><div class="pn">Ajouter</div>';
+    d.innerHTML = '<div class="pav add">+</div><div class="pn">' + esc(t('add')) + '</div>';
     d._act = () => go('pedit', {});
     l.appendChild(d);
   }
   const bb = $('.pbtm', v);
-  bb.appendChild(btn(manage ? 'Terminé' : 'Gérer les profils', () => render('profiles', manage ? null : { manage: true })));
-  bb.appendChild(btn('Comptes', () => go('accounts')));
+  bb.appendChild(btn(t(manage ? 'done' : 'manage_prof'), () => render('profiles', manage ? null : { manage: true })));
+  bb.appendChild(btn(t('accounts'), () => go('accounts')));
 };
 function pickProfile(id) {
   S.profId = id;
   LS.set('lastProf:' + S.accId, id);
   stack.length = 0;
   updateMe();
-  const t = cur && cur.classList.contains('ptile') ? cur : null;
-  if (t && !S.prefs.lowfx) {
+  const tl = cur && cur.classList.contains('ptile') ? cur : null;
+  if (tl && !S.prefs.lowfx) {
     // Animation : le profil choisi grossit et disparaît, les autres s'effacent
-    t.classList.add('pick');
-    if (t.parentNode) t.parentNode.classList.add('picking');
+    tl.classList.add('pick');
+    if (tl.parentNode) tl.parentNode.classList.add('picking');
     setTimeout(() => render('home'), 380);
   } else render('home');
 }
@@ -729,9 +743,9 @@ PAGES.pedit = async (v, a) => {
   const ps = profiles();
   const p = ps.find(x => x.id === (a && a.id)) || { id: null, name: '', color: ps.length % COLORS.length, kids: false };
   let color = p.color, kids = !!p.kids;
-  v.innerHTML = '<div class="page"><div class="scroller form" data-mode="fit"><h1>' + (p.id ? 'Modifier le profil' : 'Nouveau profil') + '</h1>' +
-    '<section class="blk"><label>Nom</label><div class="line"><input class="f in" id="pn" maxlength="20" value="' + esc(p.name) + '"></div></section>' +
-    '<section class="blk"><label>Couleur</label><div class="line" id="cols"></div></section>' +
+  v.innerHTML = '<div class="page"><div class="scroller form" data-mode="fit"><h1>' + esc(t(p.id ? 'edit_prof' : 'new_prof')) + '</h1>' +
+    '<section class="blk"><label>' + esc(t('name')) + '</label><div class="line"><input class="f in" id="pn" maxlength="20" value="' + esc(p.name) + '"></div></section>' +
+    '<section class="blk"><label>' + esc(t('color')) + '</label><div class="line" id="cols"></div></section>' +
     '<section class="blk"><div class="line" id="kl"></div></section>' +
     '<section class="blk"><div class="line" id="act"></div></section><div class="err" id="err"></div></div></div>';
   const cols = $('#cols', v);
@@ -743,51 +757,52 @@ PAGES.pedit = async (v, a) => {
     cols.appendChild(s);
   });
   const kb = btn('', () => { kids = !kids; ku(); });
-  const ku = () => { kb.textContent = 'Profil enfant (masque les catégories adultes) : ' + (kids ? 'Oui' : 'Non'); };
+  const ku = () => { kb.textContent = t('kids_prof', { v: t(kids ? 'yes' : 'no') }); };
   ku();
   $('#kl', v).appendChild(kb);
   const actl = $('#act', v);
-  actl.appendChild(btn('Enregistrer', () => {
-    const name = $('#pn', v).value.trim() || 'Profil';
+  actl.appendChild(btn(t('save'), () => {
+    const name = $('#pn', v).value.trim() || t('profile');
     const list = profiles();
     if (p.id) list.forEach(x => { if (x.id === p.id) { x.name = name; x.color = color; x.kids = kids; } });
     else {
-      if (list.length >= MAX_PROFILES) { $('#err', v).textContent = MAX_PROFILES + ' profils maximum par compte.'; return; }
+      if (list.length >= MAX_PROFILES) { $('#err', v).textContent = t('max_prof', { n: MAX_PROFILES }); return; }
       list.push({ id: 'p' + Date.now(), name: name, color: color, kids: kids });
     }
     saveProfiles(list);
     updateMe();
     back();
   }));
-  actl.appendChild(btn('Annuler', () => back()));
-  if (p.id && ps.length > 1) actl.appendChild(btn('Supprimer', () => {
-    modal('Supprimer « ' + p.name + ' » ?', 'Sa liste, son historique et ses reprises de lecture seront effacés.', [['Supprimer', () => {
+  actl.appendChild(btn(t('cancel'), () => back()));
+  if (p.id && ps.length > 1) actl.appendChild(btn(t('del'), () => {
+    modal(t('del_q', { n: p.name }), esc(t('del_prof_txt')), [[t('del'), () => {
       saveProfiles(profiles().filter(x => x.id !== p.id));
       LS.delPrefix('p:' + S.accId + ':' + p.id + ':');
       N.clearProgress(S.accId + ':' + p.id + ':');
       if (S.profId === p.id) S.profId = null;
       back();
-    }], ['Annuler']]);
+    }], [t('cancel')]]);
   }, 'danger'));
 };
 
 /* Comptes */
+const accKind = a => a.type === 'xtream' ? 'Xtream Codes' : t(a.file ? 'm3u_file' : 'm3u_link');
 PAGES.accounts = async v => {
-  const sc = mkScroller(v, 'fit', '<h1 class="ph1" style="margin-top:36px">Comptes</h1>');
+  const sc = mkScroller(v, 'fit', '<h1 class="ph1" style="margin-top:36px">' + esc(t('accounts')) + '</h1>');
   sc.parentNode.classList.add('set');
   S.accounts.forEach(a => {
     const b = document.createElement('section');
     b.className = 'blk';
     b.innerHTML = '<div class="line"></div>';
     const l = $('.line', b);
-    l.appendChild(btn((a.id === S.accId ? '✓ ' : '') + a.name + ' · ' + (a.type === 'xtream' ? 'Xtream Codes' : 'M3U'), () => switchAccount(a.id), a.id === S.accId ? 'sel' : ''));
-    l.appendChild(btn('Supprimer', () => modal('Supprimer ce compte ?', a.name + '\nSes profils et leurs données seront effacés.', [['Supprimer', () => delAccount(a)], ['Annuler']]), 'danger'));
+    l.appendChild(btn((a.id === S.accId ? '✓ ' : '') + a.name + ' · ' + accKind(a), () => switchAccount(a.id), a.id === S.accId ? 'sel' : ''));
+    l.appendChild(btn(t('del'), () => modal(t('del_acc_q'), esc(a.name) + '\n' + esc(t('del_acc_txt')), [[t('del'), () => delAccount(a)], [t('cancel')]]), 'danger'));
     sc.appendChild(b);
   });
   const b = document.createElement('section');
   b.className = 'blk';
   b.innerHTML = '<div class="line"></div>';
-  $('.line', b).appendChild(btn('+ Ajouter un compte', () => go('login')));
+  $('.line', b).appendChild(btn('+ ' + t('add_acc'), () => go('login')));
   sc.appendChild(b);
 };
 function switchAccount(id) {
@@ -795,9 +810,14 @@ function switchAccount(id) {
   LS.set('accId', id);
   S.cache = {};
   S.profId = null;
-  if (!profiles().length) saveProfiles([{ id: 'p' + Date.now(), name: 'Profil 1', color: 0, kids: false }]);
+  if (!profiles().length) saveProfiles([{ id: 'p' + Date.now(), name: t('profile') + ' 1', color: 0, kids: false }]);
   stack.length = 0;
   render('profiles', null, 'prof:' + LS.get('lastProf:' + id, ''));
+}
+function addAccount(ac) {
+  S.accounts.push(ac);
+  LS.set('accounts', S.accounts);
+  switchAccount(ac.id);
 }
 function delAccount(a) {
   S.accounts = S.accounts.filter(x => x.id !== a.id);
@@ -805,6 +825,7 @@ function delAccount(a) {
   LS.del('profiles:' + a.id);
   LS.delPrefix('p:' + a.id + ':');
   N.clearProgress(a.id + ':');
+  if (a.file && has('deletePlaylist')) N.deletePlaylist(a.file);
   if (S.accId === a.id) {
     S.accId = null; S.profId = null; S.cache = {}; stack.length = 0;
     if (S.accounts.length) switchAccount(S.accounts[0].id); else render('login');
@@ -813,62 +834,245 @@ function delAccount(a) {
 
 /* Connexion / ajout d'un compte */
 async function makeXtream(server, user, pass, name) {
-  if (!server || !user) throw new Error('Remplis le serveur et le nom d’utilisateur.');
+  server = String(server || '').trim(); user = String(user || '').trim(); pass = String(pass || '');
+  if (!server || !user) throw new Error(t('fill_xt'));
   if (!/^https?:\/\//i.test(server)) server = 'http://' + server;
   server = server.replace(/\/(player_api\.php|get\.php|panel_api\.php).*$/i, '').replace(/\/+$/, '');
   const r = await getJSON(server + '/player_api.php?username=' + encodeURIComponent(user) + '&password=' + encodeURIComponent(pass));
-  if (!r || !r.user_info || String(r.user_info.auth) !== '1') throw new Error('Identifiants refusés par le serveur.');
+  if (!r || !r.user_info || String(r.user_info.auth) !== '1') throw new Error(t('refused'));
   return { id: 'a' + Date.now(), type: 'xtream', name: name || user + ' @ ' + server.replace(/^https?:\/\//, ''), server: server, user: user, pass: pass,
     exp: r.user_info.exp_date ? +r.user_info.exp_date : null };
 }
+async function m3uAccount(url, name) {
+  url = String(url || '').trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error(t('bad_url'));
+  const m = url.match(/^(https?:\/\/[^\/]+)\/get\.php\?(.*)$/i);
+  const q = m ? new URLSearchParams(m[2]) : null;
+  if (q && q.get('username')) return makeXtream(m[1], q.get('username'), q.get('password') || '', name); // lien Xtream détecté
+  const tx = await getText(url);
+  if (tx.indexOf('#EXTINF') < 0) throw new Error(t('not_m3u'));
+  return { id: 'a' + Date.now(), type: 'm3u', name: name || 'M3U', url: url };
+}
+// Données reçues du téléphone : { type: 'xtream' | 'm3u' | 'file', ... }
+async function accountFrom(d) {
+  if (d.type === 'xtream') return makeXtream(d.server, d.user, d.pass, d.name);
+  if (d.type === 'file') {
+    const tx = await localText(d.id);
+    if (tx.indexOf('#EXTINF') < 0) throw new Error(t('not_m3u_file'));
+    return { id: 'a' + Date.now(), type: 'm3u', name: d.name || t('m3u_file'), file: d.id };
+  }
+  return m3uAccount(d.url, d.name);
+}
 PAGES.login = async (v, a) => {
   let type = (a && a.type) || 'xtream';
-  const fld = (id, lab, t) => '<section class="blk"><label>' + lab + '</label><div class="line"><input class="f in" id="i_' + id + '" type="' + (t || 'text') + '" autocomplete="off"></div></section>';
+  const fld = (id, lab, ty) => '<section class="blk"><label>' + esc(lab) + '</label><div class="line"><input class="f in" id="i_' + id + '" type="' + (ty || 'text') + '" autocomplete="off"></div></section>';
   const draw = () => {
-    v.innerHTML = '<div class="page"><div class="scroller form" data-mode="fit"><div class="logo">IPAndroidTV</div><h1>Ajouter un compte</h1>' +
+    v.innerHTML = '<div class="page"><div class="scroller form" data-mode="fit"><div class="logo">IPAndroidTV</div><h1>' + esc(t('add_acc')) + '</h1>' +
       '<section class="blk"><div class="line" id="types"></div></section>' +
       (type === 'xtream'
-        ? fld('server', 'Serveur (ex. http://exemple.com:8080)') + fld('user', 'Nom d’utilisateur') + fld('pass', 'Mot de passe', 'password') + fld('name', 'Nom du compte (facultatif)')
-        : fld('url', 'Lien de la playlist M3U') + fld('name', 'Nom (facultatif)')) +
+        ? fld('server', t('f_server')) + fld('user', t('f_user')) + fld('pass', t('f_pass'), 'password') + fld('name', t('f_name'))
+        : fld('url', t('f_url')) + fld('name', t('f_name'))) +
       '<section class="blk"><div class="line" id="act"></div></section><div class="err" id="err"></div></div></div>';
-    [['xtream', 'Xtream Codes'], ['m3u', 'Lien M3U']].forEach(p => {
+    [['xtream', 'Xtream Codes'], ['m3u', t('m3u_link')]].forEach(p => {
       const b = btn(p[1], () => { type = p[0]; draw(); focus($('.btn.sel', v)); }, type === p[0] ? 'sel' : '');
       $('#types', v).appendChild(b);
     });
-    $('#act', v).appendChild(btn('Se connecter', submit));
-    if (S.accounts.length) $('#act', v).appendChild(btn('Annuler', () => back()));
+    $('#act', v).appendChild(btn(t('connect'), submit));
+    if (!MOB) $('#act', v).appendChild(btn(t('use_phone'), () => go('pair')));
+    if (S.accounts.length) $('#act', v).appendChild(btn(t('cancel'), () => back()));
   };
   const val = id => { const e = $('#i_' + id, v); return e ? e.value.trim() : ''; };
   const submit = async () => {
     const err = $('#err', v);
-    err.textContent = 'Connexion…';
+    err.textContent = t('connecting');
     try {
-      let ac;
-      if (type === 'xtream') ac = await makeXtream(val('server'), val('user'), val('pass'), val('name'));
-      else {
-        const url = val('url');
-        if (!/^https?:\/\//i.test(url)) throw new Error('Le lien doit commencer par http:// ou https://');
-        const m = url.match(/^(https?:\/\/[^\/]+)\/get\.php\?(.*)$/i);
-        const q = m ? new URLSearchParams(m[2]) : null;
-        if (q && q.get('username')) ac = await makeXtream(m[1], q.get('username'), q.get('password') || '', val('name')); // lien Xtream détecté
-        else {
-          const t = await getText(url);
-          if (t.indexOf('#EXTINF') < 0) throw new Error('Ce lien ne ressemble pas à une playlist M3U.');
-          ac = { id: 'a' + Date.now(), type: 'm3u', name: val('name') || 'Playlist M3U', url: url };
-        }
-      }
-      S.accounts.push(ac);
-      LS.set('accounts', S.accounts);
-      switchAccount(ac.id);
-    } catch (e) { err.textContent = 'Erreur : ' + (e.message || e); }
+      addAccount(type === 'xtream' ? await makeXtream(val('server'), val('user'), val('pass'), val('name')) : await m3uAccount(val('url'), val('name')));
+    } catch (e) { err.textContent = t('error', { m: e.message || e }); }
   };
   draw();
 };
 
+/* ---------- Premier lancement : bienvenue → langue → thème → ajout du compte ---------- */
+let helloT = null;
+PAGES.welcome = async v => {
+  v.innerHTML = '<div class="ob welcome"><div class="wlogo">IPAndroidTV</div><div class="hello"></div><div class="line obb"></div></div>';
+  const h = $('.hello', v), b = btn('', () => go('olang'), 'sel');
+  $('.obb', v).appendChild(b);
+  let i = Math.max(0, LANGS.findIndex(L => L.c === LANG));
+  const show = () => {
+    const L = LANGS[i];
+    h.classList.remove('in');
+    h.textContent = L.hi;
+    h.dir = L.c === 'ar' ? 'rtl' : 'ltr';
+    h.classList.toggle('long', L.hi.length > 11);
+    void h.offsetWidth; // relance l'animation
+    h.classList.add('in');
+    b.textContent = (I18N[L.c] && I18N[L.c].start) || t('start');
+  };
+  show();
+  clearInterval(helloT);
+  helloT = setInterval(() => {
+    if (!document.body.contains(h)) { clearInterval(helloT); return; }
+    i = (i + 1) % LANGS.length;
+    show();
+  }, 2600);
+};
+PAGES.olang = async (v, a) => {
+  const set = !!(a && a.settings);
+  v.innerHTML = '<div class="ob"><h1 class="obt">' + esc(t('ob_lang')) + '</h1><div class="obgrid"></div></div>';
+  const g = $('.obgrid', v);
+  for (let r = 0; r < LANGS.length; r += 3) {
+    const l = document.createElement('div');
+    l.className = 'line';
+    LANGS.slice(r, r + 3).forEach(L => {
+      const b = btn(L.n, () => {
+        setLang(L.c);
+        applyLang();
+        if (set) back(); else go('otheme');
+      }, 'lbtn' + (L.c === LANG ? ' sel' : ''));
+      b.dataset.k = 'lang:' + L.c;
+      if (L.c === 'ar') b.dir = 'rtl';
+      l.appendChild(b);
+    });
+    g.appendChild(l);
+  }
+};
+function tile(k, top, title, sub, fn, sel) {
+  const b = document.createElement('div');
+  b.className = 'f tile' + (sel ? ' sel' : '');
+  b.dataset.k = k;
+  b.innerHTML = top + '<b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
+  b._act = fn;
+  return b;
+}
+PAGES.otheme = async (v, a) => {
+  const set = !!(a && a.settings);
+  v.innerHTML = '<div class="ob"><h1 class="obt">' + esc(t('ob_theme')) + '</h1><p class="obsub">' + esc(t('ob_theme_sub')) + '</p>' +
+    '<div class="line obgrid"></div><div class="line obb"></div></div>';
+  const l = $('.obgrid', v), now = S.prefs.theme === 'light' ? 'light' : 'dark';
+  [['dark', 'dk'], ['light', 'lt']].forEach(p => {
+    const b = tile('th:' + p[0], '<div class="pv ' + p[1] + '"><i></i><i></i><i></i></div>', t(p[0]), '', () => {
+      S.prefs.theme = p[0];
+      savePrefs();
+      applyTheme(); // aperçu immédiat
+      $$('.tile', l).forEach(x => x.classList.toggle('sel', x === b));
+    }, now === p[0]);
+    l.appendChild(b);
+  });
+  $('.obb', v).appendChild(btn(t('next_btn'), () => (set ? back() : finishOnboarding())));
+};
+const IC_PHONE = '<div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div>';
+const IC_REMOTE = '<div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="5"/><circle cx="12" cy="8" r="2"/><path d="M12 14v.01M12 17v.01"/></svg></div>';
+PAGES.ohow = async v => {
+  v.innerHTML = '<div class="ob"><h1 class="obt">' + esc(t('ob_how')) + '</h1><p class="obsub">' + esc(t('ob_how_sub')) + '</p><div class="line obgrid"></div></div>';
+  const l = $('.obgrid', v);
+  l.appendChild(tile('how:phone', IC_PHONE, t('ob_phone'), t('ob_phone_sub'), () => go('pair'), true));
+  l.appendChild(tile('how:remote', IC_REMOTE, t('ob_remote'), '', () => go('login')));
+};
+function finishOnboarding() {
+  LS.set('onboarded', true);
+  stack.length = 0;
+  if (acc()) switchAccount(S.accId);
+  else render(MOB ? 'login' : 'ohow');
+}
+
+/* ---------- Ajout depuis le téléphone (serveur local, même Wi-Fi) ---------- */
+function pairMsg(s, cls) {
+  const e = $('.pst');
+  if (!e) return;
+  e.textContent = s;
+  e.className = 'pst' + (cls ? ' ' + cls : '');
+}
+PAGES.pair = async v => {
+  let r = {};
+  try { r = JSON.parse(has('pairStart') ? N.pairStart(phonePage()) : '{}') || {}; } catch (e) { r = {}; }
+  v.innerHTML = '<div class="ob pair"><h1 class="obt">' + esc(t('pair_title')) + '</h1>' +
+    (r.ok
+      ? '<div class="pl"><div class="pqr">' + (r.qr || '') + '</div><div class="pi"><ol><li>' + esc(t('pair_s1')) + '</li><li>' + esc(t('pair_s2')) +
+        '<div class="purl">' + esc(r.url) + '</div></li><li>' + esc(t('pair_s3')) + '</li></ol><div class="pst"></div>' +
+        '<p class="pnote">' + esc(t('pair_local')) + '</p></div></div>'
+      : '<div class="pst"></div>') +
+    '<div class="line obb"></div></div>';
+  const bl = $('.obb', v);
+  if (r.ok) pairMsg(t('pair_wait'), '');
+  else {
+    pairMsg(t(r.err === 'nonet' ? 'pair_nonet' : 'pair_fail'), 'err');
+    bl.appendChild(btn(t('retry'), () => render('pair'), 'sel'));
+  }
+  bl.appendChild(btn(t('use_remote'), () => go('login')));
+};
+// Petite page autonome servie au téléphone (traduite dans la langue de la TV)
+function phonePage() {
+  const T = { ok: t('ph_ok'), net: t('ph_net'), big: t('ph_big'), pick: t('ph_pick'), sending: t('ph_sending'), check: t('pair_check'),
+    notm3u: t('not_m3u_file'), bad: t('error', { m: 'HTTP 400' }) };
+  const f = (id, lab, ty) => '<label>' + esc(lab) + '<input id="' + id + '" type="' + (ty || 'text') + '" autocomplete="off" autocapitalize="none" spellcheck="false"></label>';
+  return '<!doctype html><html lang="' + LANG + '"' + (LANG === 'ar' ? ' dir="rtl"' : '') + '><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>IPAndroidTV</title><style>' +
+    'body{margin:0;padding:24px 18px 40px;font:16px system-ui,-apple-system,sans-serif;background:#0b0b0f;color:#eee}' +
+    'h1{margin:0 0 4px;font-size:15px;letter-spacing:.08em;color:#e50914}h2{margin:0 0 18px;font-size:24px}' +
+    '.tabs{display:flex;gap:6px;margin-bottom:18px}.tabs button{flex:1;padding:10px 4px;border:1px solid #333;border-radius:10px;background:#16161c;color:#bbb;font:inherit;font-size:14px}' +
+    '.tabs .on{background:#fff;color:#000;border-color:#fff}label{display:block;margin:0 0 14px;font-size:13px;color:#aaa}' +
+    'input{display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:12px;border:1px solid #333;border-radius:10px;background:#16161c;color:#fff;font:inherit}' +
+    '#go{width:100%;margin-top:6px;padding:14px;border:0;border-radius:12px;background:#e50914;color:#fff;font:600 17px system-ui,sans-serif}#go:disabled{opacity:.5}' +
+    '#msg{margin-top:16px;min-height:22px}.ok{color:#3ddc84}.err{color:#ff6b6b}.n{margin-top:28px;font-size:12px;color:#777}' +
+    '</style></head><body><h1>IPANDROIDTV</h1><h2>' + esc(t('ph_title')) + '</h2>' +
+    '<div class="tabs"><button id="t_xtream">Xtream Codes</button><button id="t_m3u">' + esc(t('m3u_link')) + '</button><button id="t_file">' + esc(t('m3u_file')) + '</button></div>' +
+    '<div id="p_xtream">' + f('server', t('f_server'), 'url') + f('user', t('f_user')) + f('pass', t('f_pass'), 'password') + f('name', t('f_name')) + '</div>' +
+    '<div id="p_m3u">' + f('url', t('f_url'), 'url') + f('name2', t('f_name')) + '</div>' +
+    '<div id="p_file"><label>' + esc(t('ph_file')) + '<input id="file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/x-mpegurl,text/plain"></label></div>' +
+    '<button id="go">' + esc(t('ph_send')) + '</button><div id="msg"></div><p class="n">' + esc(t('pair_local')) + '</p>' +
+    '<script>(' + phoneScript.toString() + ')(' + JSON.stringify(T).replace(/</g, '\\u003c') + ');<\/script></body></html>';
+}
+// Exécuté dans le navigateur du téléphone (pas dans l'appli)
+function phoneScript(T) {
+  var P = location.pathname.replace(/\/+$/, ''), tab = 'xtream', busy = false;
+  var el = function (i) { return document.getElementById(i); };
+  var val = function (i) { return el(i).value.trim(); };
+  function sel(x) {
+    tab = x;
+    ['xtream', 'm3u', 'file'].forEach(function (k) { el('t_' + k).className = k === x ? 'on' : ''; el('p_' + k).style.display = k === x ? '' : 'none'; });
+  }
+  function msg(s, c) { var m = el('msg'); m.textContent = s; m.className = c || ''; }
+  function free() { busy = false; el('go').disabled = false; }
+  function poll() {
+    fetch(P + '/status', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
+      if (s.state === 'ok') { msg(T.ok, 'ok'); return; }
+      if (s.state === 'error') { msg(s.msg || T.net, 'err'); free(); return; }
+      setTimeout(poll, 1000);
+    }).catch(function () { msg(T.net, 'err'); free(); });
+  }
+  function send() {
+    if (busy) return;
+    var req;
+    if (tab === 'file') {
+      var f = el('file').files[0];
+      if (!f) { msg(T.pick, 'err'); return; }
+      if (f.size > 52428800) { msg(T.big, 'err'); return; }
+      req = fetch(P + '/upload?n=' + encodeURIComponent(f.name), { method: 'POST', body: f });
+    } else {
+      var d = tab === 'xtream'
+        ? { type: 'xtream', server: val('server'), user: val('user'), pass: val('pass'), name: val('name') }
+        : { type: 'm3u', url: val('url'), name: val('name2') };
+      req = fetch(P + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    }
+    busy = true; el('go').disabled = true; msg(T.sending, '');
+    req.then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { free(); msg(j.err === 'big' ? T.big : j.err === 'notm3u' ? T.notm3u : T.bad, 'err'); return; }
+        msg(T.check, '');
+        setTimeout(poll, 800);
+      });
+    }).catch(function () { free(); msg(T.net, 'err'); });
+  }
+  ['xtream', 'm3u', 'file'].forEach(function (k) { el('t_' + k).onclick = function () { sel(k); }; });
+  el('go').onclick = send;
+  sel('xtream');
+}
+
 /* Réglages */
 PAGES.settings = async v => {
   const a = acc(), p = prof();
-  const sc = mkScroller(v, 'fit', '<h1 class="ph1">Réglages</h1>');
+  const sc = mkScroller(v, 'fit', '<h1 class="ph1">' + esc(t('nav_settings')) + '</h1>');
   sc.parentNode.classList.add('set');
   const sec = (title, btns, html) => {
     const b = document.createElement('section');
@@ -877,30 +1081,32 @@ PAGES.settings = async v => {
     btns.forEach(x => $('.line', b).appendChild(x));
     sc.appendChild(b);
   };
-  sec('Profil : ' + p.name, [btn('Changer de profil', () => go('profiles')), btn('Modifier ce profil', () => go('pedit', { id: p.id }))]);
-  sec('Compte : ' + a.name, [btn('Gérer les comptes', () => go('accounts')), btn('Recharger les listes', () => { S.cache = {}; toast('Les listes seront rechargées'); })],
-    a.exp ? '<p class="about">Abonnement valable jusqu’au ' + new Date(a.exp * 1000).toLocaleDateString('fr-FR') + '</p>' : '');
+  sec(t('profile_x', { n: p.name }), [btn(t('switch_prof'), () => go('profiles')), btn(t('edit_this'), () => go('pedit', { id: p.id }))]);
+  sec(t('account_x', { n: a.name }), [btn(t('manage_acc'), () => go('accounts')), btn(t('reload'), () => { S.cache = {}; toast(t('reloaded')); })],
+    a.exp ? '<p class="about">' + esc(t('valid_until', { d: new Date(a.exp * 1000).toLocaleDateString(langInfo().loc) })) + '</p>' : '');
+  sec(t('language'), [btn(langInfo().n, () => go('olang', { settings: true }))]);
   const fb = btn('', () => { S.prefs.fmt = S.prefs.fmt === 'ts' ? 'm3u8' : 'ts'; savePrefs(); pu(); });
   const ab = btn('', () => { S.prefs.adult = !S.prefs.adult; savePrefs(); pu(); });
   const pu = () => {
-    fb.textContent = 'Flux direct : ' + (S.prefs.fmt === 'ts' ? 'MPEG-TS' : 'HLS (m3u8)');
-    ab.textContent = 'Catégories adultes : ' + (S.prefs.adult ? 'visibles' : 'masquées');
+    fb.textContent = t('live_fmt', { v: S.prefs.fmt === 'ts' ? 'MPEG-TS' : 'HLS (m3u8)' });
+    ab.textContent = t('adult', { v: t(S.prefs.adult ? 'visible' : 'hidden') });
   };
   pu();
-  sec('Lecture', [fb, ab], '<p class="about">Si une chaîne ne démarre pas, essaie l’autre format de flux direct.' + (MOB ? '<br>En direct : glisse vers le haut ou le bas pour changer de chaîne.' : '') + '</p>');
+  sec(t('sec_play'), [fb, ab], '<p class="about">' + esc(t('fmt_hint')) + (MOB ? '<br>' + esc(t('swipe_hint')) : '') + '</p>');
   const xb = btn('', () => { S.prefs.lowfx = !S.prefs.lowfx; savePrefs(); applyFx(); xu(); });
-  const xu = () => { xb.textContent = 'Animations : ' + (S.prefs.lowfx ? 'réduites' : 'activées'); };
+  const xu = () => { xb.textContent = t('anims', { v: t(S.prefs.lowfx ? 'reduced' : 'enabled') }); };
   xu();
-  sec('Affichage', [xb], '<p class="about">Réduis les animations si ton appareil rame.</p>');
-  sec('Données du profil', [
-    btn('Effacer l’historique', () => modal('Effacer l’historique ?', 'Les reprises de lecture de ce profil seront aussi effacées.', [['Effacer', () => { LS.del(pk('hist')); N.clearProgress(progPrefix()); toast('Historique effacé'); }], ['Annuler']])),
-    btn('Vider Ma liste', () => modal('Vider Ma liste ?', '', [['Vider', () => { LS.del(pk('fav')); toast('Ma liste est vide'); }], ['Annuler']]))
+  const tb = btn(t('theme') + colon() + t(S.prefs.theme === 'light' ? 'light' : 'dark'), () => go('otheme', { settings: true }));
+  sec(t('display'), [tb, xb], '<p class="about">' + esc(t('anim_hint')) + '</p>');
+  sec(t('prof_data'), [
+    btn(t('clear_hist'), () => modal(t('clear_hist_q'), esc(t('clear_hist_txt')), [[t('clear'), () => { LS.del(pk('hist')); N.clearProgress(progPrefix()); toast(t('hist_cleared')); }], [t('cancel')]])),
+    btn(t('empty_list'), () => modal(t('empty_list_q'), '', [[t('empty'), () => { LS.del(pk('fav')); toast(t('list_emptied')); }], [t('cancel')]]))
   ]);
-  sec('Mises à jour', [btn('Rechercher des mises à jour', () => checkUpdate(true))],
-    '<p class="about">Version installée : ' + esc(N.versionName()) + ' · ' + (MOB ? 'édition mobile' : 'édition Android TV') + '</p>');
-  sec('À propos', [btn('aymane.one', () => N.openUrl('https://aymane.one')), btn('GitHub', () => N.openUrl('https://github.com/' + REPO))],
-    '<p class="about"><b>IPAndroidTV</b> · version alpha (usage privé)<br>Fait par <b>Eyemane</b><br>Portfolio : <b>aymane.one</b><br>Code source : <b>github.com/' + REPO + '</b><br>' +
-    'Lecteur IPTV uniquement : aucune chaîne ni aucun contenu n’est fourni.</p>');
+  sec(t('updates'), [btn(t('check_upd'), () => checkUpdate(true))],
+    '<p class="about">' + esc(t('installed', { v: N.versionName(), e: t(MOB ? 'ed_mob' : 'ed_tv') })) + '</p>');
+  sec(t('about'), [btn('aymane.one', () => N.openUrl('https://aymane.one')), btn('GitHub', () => N.openUrl('https://github.com/' + REPO))],
+    '<p class="about"><b>IPAndroidTV</b> · ' + esc(t('about_alpha')) + '<br>' + esc(t('made_by')) + ' <b>Eyemane</b><br>' +
+    esc(t('portfolio')) + colon() + '<b>aymane.one</b><br>' + esc(t('source')) + colon() + '<b>github.com/' + REPO + '</b><br>' + esc(t('about_disc')) + '</p>');
 };
 
 /* ---------- Mises à jour (GitHub Releases) ---------- */
@@ -916,15 +1122,15 @@ async function checkUpdate(manual) {
     if (latest > mine) {
       if (!manual && LS.get('skipBuild', 0) === latest) return;
       const notes = String(j.body || j.name || '').slice(0, 400);
-      modal('Nouvelle version disponible', 'Alpha ' + latest + ' (installée : alpha ' + mine + ')' + (notes ? '\n\n' + esc(notes) : ''),
-        [['Mettre à jour', () => startInstall(url)], ['Plus tard'], ['Ignorer cette version', () => LS.set('skipBuild', latest)]]);
-    } else if (manual) modal('Aucune mise à jour', 'Tu as déjà la dernière version (alpha ' + mine + ').', [['OK']]);
+      modal(t('new_ver'), esc(t('upd_txt', { l: latest, m: mine })) + (notes ? '\n\n' + esc(notes) : ''),
+        [[t('update'), () => startInstall(url)], [t('later')], [t('skip'), () => LS.set('skipBuild', latest)]]);
+    } else if (manual) modal(t('no_upd'), esc(t('latest', { m: mine })), [[t('ok')]]);
   } catch (e) {
-    if (manual) modal('Vérification impossible', esc(e.message || e), [['OK']]);
+    if (manual) modal(t('check_fail'), esc(e.message || e), [[t('ok')]]);
   }
 }
 function startInstall(url) {
-  modal('Mise à jour', '<div id="updtxt">Téléchargement… 0 %</div><div class="bar"><i id="updbar"></i></div>', [['Masquer']]);
+  modal(t('upd'), '<div id="updtxt">' + esc(t('dl', { p: 0 })) + '</div><div class="bar"><i id="updbar"></i></div>', [[t('hide')]]);
   N.installUpdate(url);
 }
 
@@ -933,7 +1139,7 @@ function modal(title, html, buttons) {
   const m = $('#modal');
   if (!modalOpen()) m._prev = cur;
   m.innerHTML = '<div class="box"><h3>' + esc(title) + '</h3><div class="mb">' + (html || '') + '</div><div class="line mbtns"></div></div>';
-  (buttons || [['OK']]).forEach(p => {
+  (buttons || [[t('ok')]]).forEach(p => {
     const b = btn(p[0], () => { closeModal(); if (p[1]) p[1](); });
     $('.mbtns', m).appendChild(b);
   });
@@ -951,9 +1157,9 @@ function closeModal() {
   else { const f = $('.f', $('#view')); if (f) focus(f); }
 }
 let toastT = null;
-function toast(t) {
+function toast(txt) {
   const e = $('#toast');
-  e.textContent = t;
+  e.textContent = txt;
   e.classList.add('on');
   clearTimeout(toastT);
   toastT = setTimeout(() => e.classList.remove('on'), 2200);
@@ -967,20 +1173,48 @@ window.App = {
     if (page.name === 'home' || page.name === 'detail') render(page.name, page.arg, cur && cur.dataset.k);
   },
   updProgress(p) {
-    const t = $('#updtxt'), b = $('#updbar');
-    if (t) t.textContent = p >= 100 ? 'Ouverture de l’installateur…' : 'Téléchargement… ' + p + ' %';
+    const el = $('#updtxt'), b = $('#updbar');
+    if (el) el.textContent = p >= 100 ? t('opening') : t('dl', { p: p });
     if (b) b.style.width = p + '%';
   },
   updError(msg) {
-    modal('Mise à jour impossible', esc(msg) + '\n\nTu peux aussi télécharger l’APK avec l’app Downloader :\ngithub.com/' + REPO + '/releases/latest', [['OK']]);
+    modal(t('upd_fail'), esc(msg) + '\n\n' + esc(t('upd_dl')) + '\ngithub.com/' + REPO + '/releases/latest', [[t('ok')]]);
+  },
+  // Compte envoyé par le téléphone : on le vérifie, on prévient le téléphone, puis on l'ajoute
+  onPair(s) {
+    let d;
+    try { d = JSON.parse(s); } catch (e) { return; }
+    if (!page || page.name !== 'pair') { if (d.type === 'file' && has('deletePlaylist')) N.deletePlaylist(d.id); return; }
+    pairMsg(t('pair_check'), '');
+    accountFrom(d).then(ac => {
+      if (has('pairStatus')) N.pairStatus(JSON.stringify({ state: 'ok' }));
+      pairMsg('✓ ' + ac.name, 'ok');
+      S.accounts.push(ac);
+      LS.set('accounts', S.accounts);
+      // laisse au téléphone le temps d'afficher la confirmation avant de couper le serveur
+      setTimeout(() => { if (page && page.name === 'pair') switchAccount(ac.id); }, 2500);
+    }).catch(e => {
+      if (d.type === 'file' && has('deletePlaylist')) N.deletePlaylist(d.id);
+      const m = t('error', { m: e.message || e });
+      if (has('pairStatus')) N.pairStatus(JSON.stringify({ state: 'error', msg: m }));
+      pairMsg(m, 'err');
+    });
   }
 };
 
 /* ---------- Démarrage ---------- */
 function applyFx() { document.body.classList.toggle('lowfx', !!S.prefs.lowfx); }
+function applyTheme() { document.body.classList.toggle('light', S.prefs.theme === 'light'); }
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.documentElement.classList.toggle('rtl', LANG === 'ar'); // textes arabes de droite à gauche
+  $$('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+}
 function clock() { const d = new Date(); $('#clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function boot() {
   applyFx();
+  applyTheme();
+  applyLang();
   S.accounts = LS.get('accounts', []);
   S.accId = LS.get('accId', null);
   if (!acc() && S.accounts.length) S.accId = S.accounts[0].id;
@@ -990,9 +1224,11 @@ function boot() {
   setInterval(clock, 10000);
   // Mobile : l'en-tête devient opaque quand on fait défiler
   if (MOB) $('#view').addEventListener('scroll', e => $('#top').classList.toggle('solid', e.target.scrollTop > 20), { passive: true });
-  if (!acc()) render('login');
+  // Premier lancement (ou première ouverture après cette mise à jour) : accueil façon « setup »
+  if (!LS.get('onboarded', false)) { render('welcome'); return; }
+  if (!acc()) render(MOB ? 'login' : 'ohow');
   else {
-    if (!profiles().length) saveProfiles([{ id: 'p' + Date.now(), name: 'Profil 1', color: 0, kids: false }]);
+    if (!profiles().length) saveProfiles([{ id: 'p' + Date.now(), name: t('profile') + ' 1', color: 0, kids: false }]);
     render('profiles', null, 'prof:' + LS.get('lastProf:' + S.accId, ''));
   }
   setTimeout(() => checkUpdate(false), 3000);

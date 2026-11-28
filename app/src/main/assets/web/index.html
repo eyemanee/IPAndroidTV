@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <script>
@@ -11,7 +11,8 @@
 </script>
 <title>IPAndroidTV</title>
 <link rel="stylesheet" href="style.css">
-<script>if (document.documentElement.className === 'mob') document.write('<link rel="stylesheet" href="mobile.css">');</script>
+<script>if (document.documentElement.classList.contains('mob')) document.write('<link rel="stylesheet" href="mobile.css">');</script>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body class="nohdr">
 <div id="splash"><b>IPAndroidTV</b><i class="alpha">ALPHA</i></div>
@@ -21,14 +22,14 @@
     <div id="me" class="f"><span class="av">?</span><span class="caret">▾</span></div>
     <div id="navc">
       <div class="f nb" data-page="search">
-        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="mo">Recherche</span>
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="mo" data-i18n="nav_search">Search</span>
       </div>
-      <div class="f nb" data-page="home"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg><span>Accueil</span></div>
-      <div class="f nb" data-page="series"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v11H3zM8 21h8M12 17v4"/></svg><span>Séries</span></div>
-      <div class="f nb" data-page="movies"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg><span>Films</span></div>
-      <div class="f nb" data-page="live"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><span>TV en direct</span></div>
-      <div class="f nb" data-page="mylist"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Ma liste</span></div>
-      <div class="f nb" data-page="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Réglages</span></div>
+      <div class="f nb" data-page="home"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg><span data-i18n="nav_home">Home</span></div>
+      <div class="f nb" data-page="series"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v11H3zM8 21h8M12 17v4"/></svg><span data-i18n="nav_series">Series</span></div>
+      <div class="f nb" data-page="movies"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg><span data-i18n="nav_movies">Movies</span></div>
+      <div class="f nb" data-page="live"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><span data-i18n="nav_live">Live TV</span></div>
+      <div class="f nb" data-page="mylist"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span data-i18n="nav_mylist">My list</span></div>
+      <div class="f nb" data-page="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-i18n="nav_settings">Settings</span></div>
     </div>
   </div>
   <div id="brand"><span id="clock"></span><b>IPAndroidTV</b><i class="alpha">ALPHA</i></div>
@@ -36,7 +37,8 @@
 <main id="view"></main>
 <div id="modal" class="hidden"></div>
 <div id="toast"></div>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
-<script>if (document.documentElement.className === 'mob') document.write('<script src="mobile.js"><\/script>');</script>
+<script>if (document.documentElement.classList.contains('mob')) document.write('<script src="mobile.js"><\/script>');</script>
 </body>
 </html>
