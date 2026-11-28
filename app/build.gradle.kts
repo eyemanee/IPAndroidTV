@@ -19,54 +19,54 @@ android {
         versionCode = buildNumber
         // Version alpha (appli privée)
         versionName = "alpha-$buildNumber"
-        buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
-        manifestPlaceholders["appLabel"] = "IPAndroidTV"
-        manifestPlaceholders["appIcon"] = "@drawable/ic_launcher"
+ buildConfigField("int", "BUILD_NUMBER", buildNumber.toString())
+ manifestPlaceholders["appLabel"] = "IPAndroidTV"
+ manifestPlaceholders["appIcon"] = "@drawable/ic_launcher"
     }
 
     // Deux applis séparées : Android TV et téléphone / tablette (même nom : IPAndroidTV)
     flavorDimensions += "device"
     productFlavors {
         create("tv") {
-            dimension = "device"
-            // garde l'identifiant actuel -> met à jour l'appli déjà installée sur la TV
+     dimension = "device"
+     // garde l'identifiant actuel -> met à jour l'appli déjà installée sur la TV
         }
-        create("mobile") {
+ create("mobile") {
             dimension = "device"
-            // identifiant interne différent (invisible) pour pouvoir installer les deux
+     // identifiant interne différent (invisible) pour pouvoir installer les deux
             applicationIdSuffix = ".mobile"
-            manifestPlaceholders["appLabel"] = "IPAndroidTV"
-            // nouveau logo (PNG générés depuis logo/logo.svg par GitHub Actions)
+     manifestPlaceholders["appLabel"] = "IPAndroidTV"
+     // nouveau logo (PNG générés depuis logo/logo.svg par GitHub Actions)
             manifestPlaceholders["appIcon"] = "@mipmap/ic_logo"
-        }
+ }
     }
 
     signingConfigs {
-        if (sharedKeystore.exists()) {
-            create("shared") {
-                storeFile = sharedKeystore
-                storePassword = "ipandroidtv"
-                keyAlias = "ipandroidtv"
-                keyPassword = "ipandroidtv"
-            }
-        }
+ if (sharedKeystore.exists()) {
+     create("shared") {
+         storeFile = sharedKeystore
+  storePassword = "ipandroidtv"
+  keyAlias = "ipandroidtv"
+         keyPassword = "ipandroidtv"
+     }
+ }
     }
 
     buildTypes {
         getByName("debug") {
-            if (sharedKeystore.exists()) signingConfig = signingConfigs.getByName("shared")
+     if (sharedKeystore.exists()) signingConfig = signingConfigs.getByName("shared")
         }
         getByName("release") {
-            isMinifyEnabled = false
-            if (sharedKeystore.exists()) signingConfig = signingConfigs.getByName("shared")
-        }
+     isMinifyEnabled = false
+     if (sharedKeystore.exists()) signingConfig = signingConfigs.getByName("shared")
+ }
     }
 
     buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+ targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
 }
@@ -82,4 +82,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    // QR code de l'écran « Ajouter avec mon téléphone »
+    implementation("com.google.zxing:core:3.5.3")
 }
