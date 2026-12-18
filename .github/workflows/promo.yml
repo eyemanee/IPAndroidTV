@@ -1,0 +1,61 @@
+name: Pub video (Remotion)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'promo/**'
+      - '.github/workflows/promo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promo-video
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Polices (9 langues)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core fonts-noto-cjk
+          fc-cache -f
+
+      - name: Logo
+        run: |
+          mkdir -p promo/public
+          cp logo/logo.svg promo/public/logo.svg
+
+      - name: Installation
+        working-directory: promo
+        run: npm install --no-audit --no-fund
+
+      - name: Rendu 16x9 et 9x16
+        working-directory: promo
+        run: |
+          mkdir -p out
+          npx remotion render src/index.jsx Promo out/IPAndroidTV-pub-16x9.mp4 --codec=h264 --crf=18
+          npx remotion render src/index.jsx PromoVertical out/IPAndroidTV-pub-9x16.mp4 --codec=h264 --crf=18
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IPAndroidTV-pub
+          path: promo/out/*.mp4
+
+      - name: Release promo (pas latest, les liens APK ne bougent pas)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete promo --yes --cleanup-tag || true
+          gh release create promo promo/out/IPAndroidTV-pub-16x9.mp4 promo/out/IPAndroidTV-pub-9x16.mp4 --title 'Pub IPAndroidTV' --notes 'Video pub 24 s. 16x9 = YouTube / site, 9x16 = TikTok / Reels / Shorts.' --target ${{ github.sha }} --latest=false
