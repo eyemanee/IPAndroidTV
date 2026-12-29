@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Page ouverte dans le navigateur du téléphone pendant l'appairage. Les {{x}} sont traduits par l'appli. -->
+<html lang="{{lang}}" dir="{{dir}}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>IPAndroidTV</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#141414;font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:440px;margin:0 auto;padding:26px 22px 44px}.logo{color:#e50914;font-weight:900;font-size:22px}
+.chk{display:block;width:66px;height:66px;margin:30px auto 16px}h2{margin:0 0 10px;text-align:center;font-size:28px;line-height:1.15;font-weight:800}
+.conn{margin:0 0 26px;text-align:center;color:#737373;font-weight:600;font-size:15px}
+.conn b{display:block;margin-top:6px;color:#141414;font-size:17px;letter-spacing:.1em}
+.tabs{display:flex;gap:6px;margin:0 0 18px}.tabs button{flex:1;padding:11px 4px;border:1px solid #ddd;border-radius:8px;background:#f3f3f3;color:#555;font:inherit;font-size:14px}
+.tabs .on{background:#141414;color:#fff;border-color:#141414}label{display:block;margin:0 0 14px;font-size:13px;color:#737373}
+input{display:block;width:100%;margin-top:6px;padding:16px 14px;border:1px solid #c8c8c8;border-radius:4px;background:#fff;color:#141414;font:inherit}
+input:focus{outline:none;border-color:#141414}
+#go{width:100%;margin-top:8px;padding:16px;border:0;border-radius:4px;background:#e50914;color:#fff;font:700 17px system-ui,sans-serif}#go:disabled{opacity:.5}
+#msg{margin-top:16px;min-height:22px;text-align:center}.ok{color:#1a8f4a;font-weight:700}.err{color:#d0021b}.n{margin-top:28px;font-size:12px;color:#737373;text-align:center}
+</style></head><body><div class="w">
+<div class="logo">IPAndroidTV</div>
+<svg class="chk" viewBox="0 0 66 66" fill="none" stroke="#e50914" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="33" cy="33" r="30"/><path d="M21 34l8 8 16-17"/></svg>
+<h2>{{ph_title}}</h2><p class="conn">{{ph_conn}}<b id="code"></b></p>
+<div class="tabs"><button id="t_xtream">Xtream Codes</button><button id="t_m3u">{{m3u_link}}</button><button id="t_file">{{m3u_file}}</button></div>
+<div id="p_xtream">
+<label>{{f_server}}<input id="server" type="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>{{f_user}}<input id="user" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>{{f_pass}}<input id="pass" type="password" autocomplete="off"></label>
+<label>{{f_name}}<input id="name" autocomplete="off"></label></div>
+<div id="p_m3u"><label>{{f_url}}<input id="url" type="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>{{f_name}}<input id="name2" autocomplete="off"></label></div>
+<div id="p_file"><label>{{ph_file}}<input id="file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/x-mpegurl,text/plain"></label></div>
+<button id="go">{{ph_send}}</button><div id="msg" role="status"></div><p class="n">{{pair_local}}</p></div>
+<script>
+(function (T) {
+  var P = location.pathname.replace(/\/+$/, ''), tab = 'xtream', busy = false;
+  var el = function (i) { return document.getElementById(i); };
+  var val = function (i) { return el(i).value.trim(); };
+  el('code').textContent = (P.split('/')[1] || '').toUpperCase().replace(/^(\w{3})(\w{3})$/, '$1-$2');
+  function sel(x) {
+    tab = x;
+    ['xtream', 'm3u', 'file'].forEach(function (k) { el('t_' + k).className = k === x ? 'on' : ''; el('p_' + k).style.display = k === x ? '' : 'none'; });
+  }
+  function msg(s, c) { var m = el('msg'); m.textContent = s; m.className = c || ''; }
+  function free() { busy = false; el('go').disabled = false; }
+  function poll() {
+    fetch(P + '/status', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
+      if (s.state === 'ok') { msg(T.ph_ok, 'ok'); return; }
+      if (s.state === 'error') { msg(s.msg || T.ph_net, 'err'); free(); return; }
+      setTimeout(poll, 1000);
+    }).catch(function () { msg(T.ph_net, 'err'); free(); });
+  }
+  function send() {
+    if (busy) return;
+    var req;
+    if (tab === 'file') {
+      var f = el('file').files[0];
+      if (!f) { msg(T.ph_pick, 'err'); return; }
+      if (f.size > 52428800) { msg(T.ph_big, 'err'); return; }
+      req = fetch(P + '/upload?n=' + encodeURIComponent(f.name), { method: 'POST', body: f });
+    } else {
+      var d = tab === 'xtream'
+        ? { type: 'xtream', server: val('server'), user: val('user'), pass: val('pass'), name: val('name') }
+        : { type: 'm3u', url: val('url'), name: val('name2') };
+      req = fetch(P + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    }
+    busy = true; el('go').disabled = true; msg(T.ph_sending, '');
+    req.then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { free(); msg(j.err === 'big' ? T.ph_big : j.err === 'notm3u' ? T.not_m3u_file : 'HTTP ' + r.status, 'err'); return; }
+        msg(T.pair_check, '');
+        setTimeout(poll, 800);
+      });
+    }).catch(function () { free(); msg(T.ph_net, 'err'); });
+  }
+  ['xtream', 'm3u', 'file'].forEach(function (k) { el('t_' + k).onclick = function () { sel(k); }; });
+  el('go').onclick = send;
+  sel('xtream');
+})({{T}});
+</script></body></html>

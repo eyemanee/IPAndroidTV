@@ -9,42 +9,43 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="${appLabel}"
+ android:label="${appLabel}"
         android:icon="${appIcon}"
         android:banner="@drawable/banner"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true"
-        android:largeHeap="true"
+ android:largeHeap="true"
         android:allowBackup="true">
 
         <activity
             android:name=".MainActivity"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
+     android:exported="true"
+     android:launchMode="singleTask"
+     android:windowSoftInputMode="adjustResize"
+     android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|locale|layoutDirection">
+     <intent-filter>
+         <action android:name="android.intent.action.MAIN" />
+  <category android:name="android.intent.category.LAUNCHER" />
+         <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+     </intent-filter>
         </activity>
 
         <!-- Lecteur personnalisé ; image dans l'image possible sur téléphone -->
         <activity
             android:name=".PlayerActivity"
-            android:exported="false"
-            android:supportsPictureInPicture="true"
-            android:resizeableActivity="true"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
+     android:exported="false"
+     android:supportsPictureInPicture="true"
+     android:resizeableActivity="true"
+     android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.files"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
+     android:authorities="${applicationId}.files"
+     android:exported="false"
+     android:grantUriPermissions="true">
+     <meta-data
+         android:name="android.support.FILE_PROVIDER_PATHS"
+         android:resource="@xml/file_paths" />
         </provider>
     </application>
 </manifest>
