@@ -168,6 +168,8 @@ private fun TvRows(rows: List<RowDef>) {
     var cur by remember { mutableStateOf<Media?>(null) }
     var shown by remember { mutableStateOf<Media?>(null) }
     var epg by remember { mutableStateOf(listOf<Epg>()) }
+    var row by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(row) { if (row >= 0) state.animateScrollToItem(row) }
     LaunchedEffect(cur) {
         val m = cur ?: return@LaunchedEffect
         delay(350) // on attend que la sélection s'arrête avant de charger
@@ -185,7 +187,7 @@ private fun TvRows(rows: List<RowDef>) {
         Column(Modifier.fillMaxSize().padding(top = 80.dp)) {
      Box(Modifier.height(150.dp).padding(horizontal = padH)) { cur?.let { m -> InfoPanel(shown?.takeIf { it.id == m.id } ?: m, if (shown?.id == m.id) epg else emptyList()) } }
      LazyColumn(Modifier.fillMaxWidth().weight(1f), state, PaddingValues(bottom = 40.dp)) {
-         itemsIndexed(rows, key = { _, r -> r.key }) { i, r -> RowView(r, i) { cur = it } }
+         itemsIndexed(rows, key = { _, r -> r.key }) { i, r -> RowView(r, i) { cur = it; row = i } }
             }
         }
     }
