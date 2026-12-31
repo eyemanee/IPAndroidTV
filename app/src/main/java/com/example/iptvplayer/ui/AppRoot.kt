@@ -80,6 +80,7 @@ private fun Pages(app: AppState, top: Entry, bar: Color) {
                     Screen.Welcome -> WelcomePage()
       is Screen.LangPick -> LangPage(s.settings)
                     is Screen.ThemePick -> ThemePage(s.settings)
+      Screen.UiPick -> UiPage()
       Screen.How -> HowPage()
                     Screen.Pair -> PairPage()
       Screen.Login -> LoginPage()
