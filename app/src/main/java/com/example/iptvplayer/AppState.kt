@@ -27,6 +27,7 @@ sealed class Screen {
     data object Welcome : Screen()
     data class LangPick(val settings: Boolean) : Screen()
     data class ThemePick(val settings: Boolean) : Screen()
+    data object UiPick : Screen()
     data object How : Screen()
     data object Pair : Screen()
     data object Login : Screen()
@@ -376,6 +377,11 @@ class AppState(private val act: MainActivity) {
         ask = Ask(t("upd_fail"), m + "\n\n" + t("upd_dl") + "\ngithub.com/$REPO/releases/latest", listOf(t("ok") to {}))
     }
     fun openUrl(url: String) = act.openUrl(url)
+    fun useWeb() {
+        Store.put("onboarded", true)
+        UiMode.web = true
+        act.openWeb()
+    }
 
     fun destroy() { pairStop(); scope.cancel() }
 }
