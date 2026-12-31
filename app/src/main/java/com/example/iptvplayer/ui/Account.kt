@@ -128,7 +128,24 @@ fun ThemePage(settings: Boolean) {
      }
         }
         Spacer(Modifier.height(30.dp))
-        Btn(t("next_btn"), Modifier.widthIn(min = 220.dp).focusKey("next"), primary = true) { if (settings) app.back() else app.finishOnboarding() }
+        Btn(t("next_btn"), Modifier.widthIn(min = 220.dp).focusKey("next"), primary = true) { if (settings) app.back() else app.go(Screen.UiPick) }
+    }
+}
+
+@Composable
+fun UiPage() {
+    val app = LocalApp.current
+    Center {
+        Txt(t("ui_title"), if (TV) 36 else 28, Modifier.padding(bottom = 26.dp), bold = true, center = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val w = if (TV) Modifier.width(300.dp) else Modifier.weight(1f)
+            Tile(t("ui_native"), t("ui_native_sub"), false, w.focusKey("native", 0), { app.finishOnboarding() }) {
+                Icon(Ic.home, null, Modifier.size(64.dp), LocalPal.current.fg)
+            }
+            Tile(t("ui_web"), t("ui_web_sub"), false, w.focusKey("web"), { app.useWeb() }) {
+                Icon(Ic.series, null, Modifier.size(64.dp), LocalPal.current.fg)
+            }
+        }
     }
 }
 
@@ -379,6 +396,10 @@ fun SettingsPage() {
             Btn(t("language") + " : " + I18n.info.n, Modifier.focusKey("lang")) { app.go(Screen.LangPick(true)) }
      Btn(t("theme") + " : " + t(if (app.light) "light" else "dark"), Modifier.focusKey("theme")) { app.go(Screen.ThemePick(true)) }
      Btn(t("anims", "v" to t(if (app.lowFx) "reduced" else "enabled")), Modifier.focusKey("fx")) { app.setPrefs(lowFx = !app.lowFx) }
+        }
+        Section(t("ui_title"), t("ui_native") + " : " + t("ui_native_sub") + "\n" + t("ui_web") + " : " + t("ui_web_sub")) {
+            Btn("✓ " + t("ui_native"), Modifier.focusKey("uiNative"), selected = true) {}
+            Btn(t("ui_web"), Modifier.focusKey("uiWeb")) { app.useWeb() }
         }
         Section(t("sec_play"), t("fmt_hint") + (if (TV) "" else "\n" + t("swipe_hint"))) {
      Btn(t("live_fmt", "v" to if (app.fmt == "ts") "MPEG-TS" else "HLS (m3u8)"), Modifier.focusKey("fmt")) { app.setPrefs(fmt = if (app.fmt == "ts") "m3u8" else "ts") }
