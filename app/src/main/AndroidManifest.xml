@@ -30,7 +30,15 @@
      </intent-filter>
         </activity>
 
-        <!-- Lecteur personnalisé ; image dans l'image possible sur téléphone -->
+        <!-- Interface web, au choix dans les réglages -->
+        <activity
+     android:name=".WebActivity"
+     android:exported="false"
+     android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|locale|layoutDirection" />
+
+ <!-- Lecteur personnalisé ; image dans l'image possible sur téléphone -->
         <activity
             android:name=".PlayerActivity"
      android:exported="false"
