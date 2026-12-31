@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
         // Téléphone : l'appli s'affiche aussi derrière la barre d'état (voir ui/Morph.kt)
         if (!TV) enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         Store.init(this)
+        if (UiMode.web) { openWeb(); return }
         I18n.init(this)
         Coil.setImageLoader(ImageLoader.Builder(this).crossfade(200).allowRgb565(TV).respectCacheHeaders(false).build())
         app = AppState(this)
@@ -102,6 +103,11 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { app.updError(e.message ?: e.toString()) }
     }
 
+    fun openWeb() {
+        startActivity(Intent(this, WebActivity::class.java))
+        finish()
+    }
+
     fun openUrl(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -115,7 +121,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        app.destroy()
+        if (::app.isInitialized) app.destroy()
         super.onDestroy()
     }
 }
