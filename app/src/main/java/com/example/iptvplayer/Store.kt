@@ -16,6 +16,12 @@ object Store {
 
     fun init(c: Context) { sp = c.getSharedPreferences("store", Context.MODE_PRIVATE) }
 
+    /** Tout le stockage (clé -> texte JSON), pour l'interface web. */
+    fun dump(): String {
+        val o = JSONObject()
+ sp.all.forEach { (k, v) -> if (v is String) o.put(k, v) }
+        return o.toString()
+    }
     fun has(k: String) = sp.contains(k)
     fun putRaw(k: String, json: String) = sp.edit().putString(k, json).apply()
     fun put(k: String, v: Any) = putRaw(k, if (v is String) JSONObject.quote(v) else v.toString())
@@ -86,7 +92,8 @@ object I18n {
      val s = c.assets.open("i18n.js").bufferedReader().use { it.readText() }
      JSONTokener(s.substring(s.indexOf('{', s.indexOf("const I18N")))).nextValue() as JSONObject
         } catch (e: Exception) { JSONObject() }
-        extra.forEach { (k, v) -> data.optJSONObject(k)?.put("pair_code", v[0])?.put("ph_conn", v[1]) }
+               UiMode.texts.forEach { (l, m) -> data.optJSONObject(l)?.let { o -> m.forEach { (k, v) -> o.put(k, v) } } }
+ extra.forEach { (k, v) -> data.optJSONObject(k)?.put("pair_code", v[0])?.put("ph_conn", v[1]) }
         load()
     }
 
