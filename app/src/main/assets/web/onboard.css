@@ -1,0 +1,89 @@
+/* IPAndroidTV — mise en page de l'accueil (onboarding) et de l'écran d'appairage.
+   Chargé en dernier : centre tout verticalement et horizontalement. */
+
+/* Tous les écrans d'accueil : contenu centré au milieu de l'écran */
+body .ob {
+  position: fixed !important;
+  top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+  width: auto !important; height: auto !important; min-height: 0 !important;
+  margin: 0 !important;
+  padding: 40px 64px !important;
+  box-sizing: border-box;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  justify-content: safe center !important;
+  gap: 22px;
+  text-align: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+body .ob > * { margin-top: 0 !important; margin-bottom: 0 !important; max-width: 100%; }
+body .ob .line { display: flex; justify-content: center !important; }
+body .ob .obt { text-align: center; }
+body .ob .obsub { margin-top: -10px !important; opacity: .7; }
+
+/* Langues : grille 3 × 3 centrée */
+body .ob div.obgrid:not(.line) { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+body .ob .obgrid .line { gap: 14px; }
+body .ob .line.obgrid { gap: 24px; }
+
+/* Bienvenue : logo + mot qui change de langue, pile au centre */
+body .ob.welcome { gap: 30px; }
+body .ob.welcome .wlogo { margin: 0 !important; }
+body .ob.welcome .hello { margin: 0 !important; min-height: 1.25em; display: flex; align-items: center; justify-content: center; }
+body .ob.welcome .obb { margin-top: 12px !important; }
+
+/* ---------- Appairage façon Netflix ---------- */
+body .ob.nfx { gap: 26px; }
+.nfx .obt { font-size: 38px; font-weight: 800; letter-spacing: -.01em; }
+
+/* Choix Téléphone / Télécommande (bouton segmenté) */
+.nfx .seg {
+  display: inline-flex !important; gap: 4px; padding: 4px;
+  border-radius: 999px; background: rgba(255,255,255,.1);
+}
+body.light .nfx .seg { background: rgba(0,0,0,.08); }
+.nfx .seg .btn { margin: 0 !important; border-radius: 999px !important; padding: 10px 26px !important; min-width: 0 !important; font-size: 18px; }
+.nfx .seg .btn.sel { background: #fff; color: #000; }
+body.light .nfx .seg .btn.sel { background: #141414; color: #fff; }
+
+/* Deux étapes côte à côte, centrées */
+.nfx .steps { display: flex; justify-content: center; align-items: flex-start; gap: 72px; width: 100%; }
+.nfx .step { width: 430px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.nfx .sh { display: flex; align-items: flex-start; gap: 14px; text-align: left; width: 100%; }
+html.rtl .nfx .sh { text-align: right; }
+.nfx .sh p { margin: 0; font-size: 19px; line-height: 1.4; opacity: .9; }
+.nfx .num {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid currentColor; opacity: .75;
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px;
+}
+.nfx .pqr {
+  width: 220px !important; height: 220px !important; margin: 0 auto !important;
+  padding: 12px; box-sizing: border-box; background: #fff; border-radius: 14px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.35);
+}
+.nfx .pqr svg { display: block; width: 100%; height: 100%; }
+.nfx .purl { font-size: 16px; opacity: .75; word-break: break-all; text-align: center; }
+.nfx .pcode {
+  margin-top: 36px; font: 800 60px/1 ui-monospace, "Roboto Mono", monospace;
+  letter-spacing: .12em; direction: ltr;
+}
+.nfx .pst { font-size: 18px; min-height: 26px; text-align: center; }
+.nfx .pst.wait:before {
+  content: ""; display: inline-block; width: 9px; height: 9px; margin: 0 10px 2px 0;
+  border-radius: 50%; background: #e50914; animation: nfxPulse 1.2s ease-in-out infinite;
+}
+.nfx .pst.ok { color: #3ddc84; font-weight: 700; }
+.nfx .pst.err { color: #ff6b6b; }
+.nfx .pnote { font-size: 14px; opacity: .55; margin: 0 !important; }
+@keyframes nfxPulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+body.lowfx .nfx .pst.wait:before { animation: none; }
+
+/* Téléphone (édition mobile) : marges adaptées aux encoches */
+html.mob body .ob {
+  padding: calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom)) !important;
+  gap: 18px;
+}
