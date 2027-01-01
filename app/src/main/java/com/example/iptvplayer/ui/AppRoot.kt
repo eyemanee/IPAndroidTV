@@ -18,10 +18,12 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -41,7 +43,12 @@ fun AppRoot(app: AppState) {
     ) {
         BackHandler { app.back() }
         val bar by animateColorAsState(app.tint?.let { tone(it, if (app.light) 1f else 0f) } ?: pal.bg, tween(700), label = "bar")
-        Box(Modifier.fillMaxSize().background(pal.bg)) {
+        // Si l'on se déplace déjà dans le menu, la fin du chargement ne doit pas reprendre la sélection
+        val held = remember { booleanArrayOf(false) }
+        Box(Modifier.fillMaxSize().background(pal.bg).onFocusChanged { held[0] = it.hasFocus }.onPreviewKeyEvent { e ->
+            if (TV && held[0] && e.type == KeyEventType.KeyDown && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) app.top?.wantFocus = false
+            false
+        }) {
      // La teinte part du tout haut de l'écran, derrière la barre d'état
      Box(Modifier.fillMaxWidth().height(if (TV) 420.dp else 520.dp).background(Brush.verticalGradient(listOf(bar, pal.bg))))
      if (!TV) SystemIcons(bar, pal.bg)
