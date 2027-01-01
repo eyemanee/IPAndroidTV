@@ -78,7 +78,10 @@ fun RowsPage(tab: String, bar: Color) {
 
     val rows = remember(c, app.rev, app.favs, app.hist, I18n.lang) { rowsFor(tab, c, app, repo) }
     if (rows.isEmpty()) { Message(t(if (tab == "home") "empty_acc" else "no_cat")); return }
-    if (TV) TvRows(rows) else PhoneRows(rows, rows.firstOrNull { it.load != null }?.takeIf { tab != "live" && it.key.startsWith("top:") }, bar)
+    val cache = remember(app.reload, repo) { HashMap<String, List<Media>>() }
+    CompositionLocalProvider(LocalRowCache provides cache) {
+        if (TV) TvRows(rows) else PhoneRows(rows, rows.firstOrNull { it.load != null }?.takeIf { tab != "live" && it.key.startsWith("top:") }, bar)
+    }
 }
 
 private fun rowsFor(tab: String, c: Map<String, List<Cat>>, app: AppState, repo: Repo): List<RowDef> {
@@ -218,13 +221,15 @@ private fun InfoPanel(m: Media, epg: List<Epg>) {
 private fun RowView(def: RowDef, index: Int, onFocus: (Media) -> Unit) {
     val app = LocalApp.current
     val p = LocalPal.current
-    var items by remember(def.key) { mutableStateOf(def.items) }
+    val cache = LocalRowCache.current
+    var items by remember(def.key) { mutableStateOf(def.items ?: cache[def.key]) }
     var failed by remember { mutableStateOf(false) }
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(def.key, def.items, app.reload, tries) {
         if (def.items != null) { items = def.items; return@LaunchedEffect }
+        cache[def.key]?.let { items = it; return@LaunchedEffect }
         failed = false
-        try { items = def.load!!() } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
+        try { items = def.load!!().also { cache[def.key] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
     }
     val l = items
     if (l != null && l.isEmpty()) return
@@ -240,11 +245,14 @@ private fun RowView(def: RowDef, index: Int, onFocus: (Media) -> Unit) {
      }
      else -> {
   val max = 60
-                LazyRow(Modifier.fillMaxWidth(), rememberLazyListState(), PaddingValues(horizontal = padH, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val more = l.size > max && def.more != null
+                val rowState = rememberLazyListState()
+                val nav = if (TV) rememberRowNav(rowState, w, minOf(l.size, max) + if (more) 1 else 0) else null
+                LazyRow(Modifier.fillMaxWidth().then(nav?.keys ?: Modifier), rowState, PaddingValues(horizontal = padH, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       itemsIndexed(l.take(max)) { i, m ->
-   MediaCard(m, l, def.key + "|" + m.id, Modifier.width(w), if (i == 0) index else -1, onFocus)
+   MediaCard(m, l, def.key + "|" + m.id, (nav?.item(i) ?: Modifier).width(w), if (i == 0) index else -1, onFocus)
       }
-      if (l.size > max && def.more != null) item { MoreCard(l.size, def.key + "|more", Modifier.size(w, h)) { app.go(def.more) } }
+      if (more) item { MoreCard(l.size, def.key + "|more", (nav?.item(max) ?: Modifier).size(w, h)) { def.more?.let { app.go(it) } } }
   }
      }
         }
