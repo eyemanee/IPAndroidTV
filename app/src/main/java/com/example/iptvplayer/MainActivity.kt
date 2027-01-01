@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         pendingApk?.let { if (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) install(it) }
-        app.onResume()
+        if (::app.isInitialized) app.onResume()
     }
 
     override fun onDestroy() {
