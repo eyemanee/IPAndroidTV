@@ -230,6 +230,16 @@ function lines() {
   const m = modalOpen();
   return $$('.line').filter(l => (m ? l.closest('#modal') : !l.closest('#modal')) && l.offsetParent !== null && l.querySelector('.f'));
 }
+// Décalage d'une rangée, calculé avec les largeurs finales : l'affiche quittée est encore en train de rétrécir
+function rowX(line, el) {
+  const wide = line.closest('.blk.big') ? 200 : 150;
+  let x = 0;
+  for (const c of $('.f', line)) {
+    if (c === el) break;
+    x += (c.classList.contains('ch') ? 210 : c.classList.contains('ep') ? 280 : wide) + 14;
+  }
+  return x;
+}
 function focus(el) {
   if (!el) return;
   if (cur && cur !== el) cur.classList.remove('focus');
@@ -238,7 +248,7 @@ function focus(el) {
   const line = el.closest('.line');
   if (line && line.classList.contains('track')) {
     line._last = el;
-    if (!MOB) line.style.transform = 'translateX(' + (-Math.max(0, el.offsetLeft - 48)) + 'px)';
+    if (!MOB) line.style.transform = 'translateX(' + (-rowX(line, el)) + 'px)';
   }
   if (el.classList.contains('card') && !MOB) showInfo(el);
   else if (el.closest('#view')) $$('.blk.act').forEach(b => b.classList.remove('act'));
@@ -258,7 +268,18 @@ function vscroll(sc, el) {
   if (y !== sc._y) { sc._y = y; sc.style.transform = 'translateY(' + (-y) + 'px)'; }
 }
 function move(dir) {
-  if (!cur || !document.body.contains(cur)) { const L = lines(); if (L[0]) focus($('.f', L[0])); return; }
+  if (!cur || !document.body.contains(cur)) {
+    // Rien de sélectionné (page en chargement) : on part de l'onglet actif
+    const on = $('.nb.on'), L = lines();
+    const hdr = !modalOpen() && on && on.offsetParent !== null ? on : null;
+    if (dir === 'down' || !hdr) {
+      const l = L.find(x => x.closest('#view')) || (hdr ? null : L[0]);
+      if (l) focus($('.f', l));
+      return;
+    }
+    if (dir === 'up') { focus(hdr); return; }
+    cur = hdr;
+  }
   const line = cur.closest('.line');
   if (dir === 'left' || dir === 'right') {
     if (!line) return;
@@ -334,6 +355,7 @@ function render(name, arg, k) {
     .catch(e => { if (alive()) v.innerHTML = '<div class="msg">' + esc(e.message || e) + '<br><br><small>' + esc(t('check_conn')) + '</small></div>'; })
     .then(() => {
       if (!alive()) return;
+      if (cur && !modalOpen() && cur.closest('#top')) return; // déjà en train de se déplacer dans le menu
       const tg = (k && $$('.f', v).find(x => x.dataset.k === k)) || $('.ob .f.sel', v) || $('.f', v) || $('.nb.on') || $('#me');
       if (modalOpen()) $('#modal')._prev = tg; else focus(tg);
     });
